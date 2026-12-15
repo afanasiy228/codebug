@@ -178,22 +178,17 @@
             transition: color 200ms ease;
         }
 
-        .training-mode label::after {
-            content: "";
+        .mode-underline {
             position: absolute;
             inset: auto 0 3px;
             height: 2px;
             border-radius: 2px;
             background: var(--accent);
-            transform: scaleX(0);
-            transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+            pointer-events: none;
         }
 
         .training-mode label:hover,
         .training-mode label:has(:checked) { color: var(--text); }
-
-        .training-mode label:hover::after,
-        .training-mode label:has(:checked, :focus-visible)::after { transform: scaleX(1); }
 
         .training-mode label:has(:focus-visible) {
             outline: 2px solid var(--accent-hover);
@@ -207,7 +202,7 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .training-mode label::after, .training-mode label { transition: none; }
+            .training-mode label { transition: none; }
         }
 
         .overview-line {
@@ -1233,6 +1228,33 @@
         </section>
     </main>
 
+    <script>
+        (() => {
+            const modes = document.querySelector(".training-mode");
+            const underline = document.createElement("span");
+            underline.className = "mode-underline";
+            modes.querySelector("input:checked").closest("label").append(underline);
+
+            modes.addEventListener("change", event => {
+                // Capture the current frame so reversing mid-slide stays continuous.
+                const from = underline.getBoundingClientRect();
+                underline.getAnimations().forEach(animation => animation.cancel());
+                event.target.closest("label").append(underline);
+                if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+                const to = underline.getBoundingClientRect();
+                const distance = (from.left + from.right - to.left - to.right) / 2;
+                const startScale = from.width / to.width;
+                const compressed = Math.max(0.25, Math.min(startScale, 1) * 0.52);
+                underline.animate([
+                    { transform: `translateX(${distance}px) scaleX(${startScale})`, easing: "ease-in" },
+                    { transform: `translateX(${distance * 0.5}px) scaleX(${compressed})`,
+                      offset: 0.4, easing: "cubic-bezier(.2,.8,.25,1.12)" },
+                    { transform: "translateX(0) scaleX(1)" }
+                ], 440);
+            });
+        })();
+    </script>
     <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
