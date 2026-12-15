@@ -1296,6 +1296,7 @@
             if (counterMode) {
                 syncDifficultyFilter();
                 renderTaskList();
+                renderPendingTasks();
             }
             if (token) {
                 const state = await CodeBugData.json("/counterexamples/state", options);
@@ -1669,7 +1670,7 @@
         }
 
         function filteredProblems() {
-            const baseList = counterMode ? counterTasks : visibleProblems;
+            const baseList = counterMode ? counterTasks.filter(p => p.verificationStatus === "approved") : visibleProblems;
             const difficulty = document.getElementById("difficultyFilter").value;
             const language = document.getElementById("languageFilter").value;
             const query = document.getElementById("searchInput").value.trim().toLowerCase();
@@ -1686,7 +1687,7 @@
         }
 
         function createTaskRow(p) {
-                const canManage = isAdmin && !counterMode;
+                const canManage = isAdmin;
                 const solved = isTaskSolved(p.id);
                 const diff = difficultyMeta(p.difficulty);
                 const safeTitle = escapeHtml(p.title);
@@ -1736,15 +1737,18 @@
                         setTaskVerification(p, status, verification);
                     });
 
-                    const remove = document.createElement("button");
-                    remove.type = "button";
-                    remove.className = "moderation-task-btn delete";
-                    remove.textContent = "Удалить";
-                    remove.addEventListener("click", (event) => {
-                        event.stopPropagation();
-                        deleteTask(p, remove);
-                    });
-                    actions.append(verification, remove);
+                    actions.append(verification);
+                    if (!counterMode) {
+                        const remove = document.createElement("button");
+                        remove.type = "button";
+                        remove.className = "moderation-task-btn delete";
+                        remove.textContent = "Удалить";
+                        remove.addEventListener("click", (event) => {
+                            event.stopPropagation();
+                            deleteTask(p, remove);
+                        });
+                        actions.append(remove);
+                    }
                 }
                 li.addEventListener("click", (e) => {
                     if (e.target && e.target.closest("a, button")) return;
@@ -1793,6 +1797,7 @@
 
         async function setTaskVerification(task, status, button) {
             if (!isAdmin || !task) return;
+            const collection = counterMode ? "counterexamples" : "tasks";
             const originalLabel = button.textContent;
             button.disabled = true;
             button.textContent = status === "approved" ? "Подтверждаем…" : "Убираем…";
@@ -1802,7 +1807,7 @@
                     : "";
                 if (!token) throw new Error("auth_required");
                 const base = window.getTasksApiBase ? window.getTasksApiBase() : (window.TASKS_API_BASE || "https://codebug.onrender.com");
-                const response = await fetch(`${base}/tasks/${task.id}/verification`, {
+                const response = await fetch(`${base}/${collection}/${task.id}/verification`, {
                     method: "POST",
                     headers: {
                         Authorization: `Bearer ${token}`,
@@ -1855,13 +1860,13 @@
             const section = document.getElementById("pendingTasksSection");
             const approvedHeading = document.getElementById("approvedTasksHeading");
             if (!section) return;
-            section.hidden = counterMode || !isAdmin;
-            if (approvedHeading) approvedHeading.hidden = counterMode || !isAdmin;
-            if (counterMode || !isAdmin) return;
+            section.hidden = !isAdmin;
+            if (approvedHeading) approvedHeading.hidden = !isAdmin;
+            if (!isAdmin) return;
 
             const list = document.getElementById("pendingTaskList");
             const empty = document.getElementById("pendingTasksEmpty");
-            const pending = problems.filter((problem) => problem.verificationStatus === "pending");
+            const pending = (counterMode ? counterTasks : problems).filter((problem) => problem.verificationStatus === "pending");
             list.replaceChildren();
             empty.style.display = pending.length ? "none" : "block";
 
@@ -1997,6 +2002,7 @@
             });
             checkAdminAccess().then(async allowed => {
                 isAdmin = allowed;
+                if (counterMode) { renderTaskList(); renderPendingTasks(); }
                 if (!allowed) return;
                 await publicRequest;
                 const token = await getFreshAuthToken();

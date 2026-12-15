@@ -191,6 +191,17 @@ async function perform(submit) {
     }
 }
 
+async function loadAdminReview(task) {
+    if (!await checkAdminAccess()) return;
+    const review = await requestCounter('/' + taskId + '/admin-review');
+    if (!review) return;
+    byId('reviewLimits').textContent = `Лимит времени — ${task.limits.timeMs} мс, размер ввода — ${task.limits.inputBytes} байт`;
+    byId('reviewSolution').textContent = review.solution;
+    byId('reviewValidator').textContent = review.validator;
+    byId('reviewTests').textContent = review.witnesses.join('\n\n') || 'Нет контрольных тестов';
+    byId('adminReview').hidden = false;
+}
+
 async function init() {
     submitButton.disabled = true;
     updateNavbar();
@@ -214,6 +225,7 @@ async function init() {
         fields.forEach(field => field.removeAttribute('id'));
         byId('examples').append(block);
     }
+    loadAdminReview(task).catch(console.warn);
     task.example = task.examples[0]?.input.trimEnd() || '';
     highlight(task.code);
     input.value = sessionStorage.getItem(draftKey) || '';

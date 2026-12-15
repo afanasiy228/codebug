@@ -3237,7 +3237,8 @@ def tasks_list():
 
 
 @app.route("/tasks/<int:task_id>/verification", methods=["POST"])
-def tasks_set_verification(task_id):
+@app.post("/counterexamples/<int:task_id>/verification", defaults={"counter": True})
+def tasks_set_verification(task_id, counter=False):
     if not _is_admin_request():
         return _api_error("admin_required", 403, "ADMIN_REQUIRED")
     if not _rate_limit("tasks_verification", "admin", limit=60, per_seconds=60):
@@ -3246,12 +3247,26 @@ def tasks_set_verification(task_id):
         return _api_error("tasks_sync_failed", 500, "TASKS_SYNC_FAILED")
 
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return _api_error("invalid_status", 400, "INVALID_STATUS")
     status = str(data.get("status") or "").strip().lower()
     if status not in {"approved", "pending"}:
         return _api_error("invalid_status", 400, "INVALID_STATUS")
 
-    problem_path = _problem_path(task_id)
-    problem = _read_json(problem_path)
+    with TASKS_SYNC_LOCK:
+        return _set_verification(task_id, status, counter)
+
+
+def _set_verification(task_id, status, counter):
+    if counter:
+        package = counterexamples.load_package(TASKS_REPO_DIR, task_id)
+        if not package:
+            return _api_error("not_found", 404, "NOT_FOUND")
+        root, problem = package
+        problem_path = root / "problem.json"
+    else:
+        problem_path = _problem_path(task_id)
+        problem = _read_json(problem_path)
     if not isinstance(problem, dict) or not problem:
         return _api_error("not_found", 404, "NOT_FOUND")
 
@@ -3260,11 +3275,40 @@ def tasks_set_verification(task_id):
 
     problem["verificationStatus"] = status
     try:
-        _write_text(problem_path, json.dumps(problem, ensure_ascii=False, indent=2) + "\n")
-        _commit_task_change(task_id, f"Set task {task_id} verification to {status}")
+        content = json.dumps(problem, ensure_ascii=False, indent=2) + "\n"
+        if counter:
+            _publish_counter_manifest(problem_path, content, f"Set counterexample {task_id} verification to {status}")
+        else:
+            _write_text(problem_path, content)
+            _commit_task_change(task_id, f"Set task {task_id} verification to {status}")
     except Exception as exc:
         return _server_error("git_failed", "TASK_VERIFICATION_FAILED", exc=exc)
     return jsonify({"ok": True, "id": task_id, "verificationStatus": status})
+
+
+def _publish_counter_manifest(path, content, message):
+    # Keep pending tasks out of the public checkout until the push succeeds.
+    _ensure_git_identity()
+    env = _git_env()
+
+    def git(*args, stdin=None):
+        return subprocess.run(
+            ["git", "-C", TASKS_REPO_DIR, *args], env=env, input=stdin,
+            capture_output=True, text=True, check=True, timeout=60,
+        ).stdout.strip()
+
+    branch = git("symbolic-ref", "HEAD")
+    base = git("rev-parse", "HEAD")
+    relative = os.path.relpath(path, TASKS_REPO_DIR)
+    with tempfile.TemporaryDirectory() as temp:
+        env["GIT_INDEX_FILE"] = os.path.join(temp, "index")
+        git("read-tree", base)
+        blob = git("hash-object", "-w", "--stdin", stdin=content)
+        git("update-index", "--cacheinfo", f"100644,{blob},{relative}")
+        commit = git("commit-tree", git("write-tree"), "-p", base, "-m", message)
+    del env["GIT_INDEX_FILE"]
+    git("push", "origin", f"{commit}:{branch}")
+    git("merge", "--ff-only", commit)
 
 
 @app.route("/tasks/<int:task_id>/admin-bundle", methods=["GET"])
@@ -3719,7 +3763,26 @@ def counterexample_catalog():
             continue
         rows.append({key: task.get(key) for key in
                      ("id", "title", "language", "difficulty", "verificationStatus")})
-    return jsonify(sorted(rows, key=lambda row: row["id"]))
+    response = jsonify(sorted(rows, key=lambda row: row["id"]))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.get("/counterexamples/<int:task_id>/admin-review")
+def counterexample_admin_review(task_id):
+    if not _is_admin_request():
+        return _api_error("admin_required", 403, "ADMIN_REQUIRED")
+    package = _visible_counterexample(task_id)
+    if not package:
+        return _api_error("not_found", 404, "NOT_FOUND")
+    root, task = package
+    response = jsonify({
+        "solution": counterexamples.read_file(root, task["files"]["solution"]),
+        "validator": counterexamples.read_file(root, task["files"]["validator"]),
+        "witnesses": [counterexamples.read_file(root, item["input"]) for item in task.get("witnesses", [])],
+    })
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.get("/counterexamples/state")

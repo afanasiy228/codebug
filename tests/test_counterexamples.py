@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -30,8 +31,30 @@ def test_separate_task_namespaces(srv, monkeypatch, tmp_path):
     assert module._next_task_id() == 8
     assert [item["title"] for item in module.list_tasks()] == ["Debug"]
     assert srv.client.get("/counterexamples/7").status_code == 404
-    task["verificationStatus"] = "approved"
-    manifest.write_text(json.dumps(task))
+    admin = {"Authorization": "Bearer " + srv.add_user("moderator", admin=True)}
+    catalog = "/counterexamples/catalog"
+    verify = "/counterexamples/7/verification"
+    review = "/counterexamples/7/admin-review"
+    assert srv.client.get(catalog).get_json() == []
+    assert srv.client.get(catalog, headers=admin).get_json()[0]["verificationStatus"] == "pending"
+    assert srv.client.get(review).status_code == 403
+    assert srv.client.get(review, headers=admin).get_json()["solution"] == "main.py"
+    assert srv.client.post(verify, json={"status": "approved"}).status_code == 403
+    assert srv.client.post(verify, headers=admin, json={"status": "bad"}).status_code == 400
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True)
+
+    git("init", "-b", "main")
+    git("add", "debug", "counterexamples")
+    git("-c", "user.email=test@example.org", "-c", "user.name=Test", "commit", "-m", "Seed")
+    assert srv.client.post(verify, headers=admin, json={"status": "approved"}).status_code == 500
+    assert srv.client.get(catalog).get_json() == []
+    git("init", "--bare", "remote.git")
+    git("remote", "add", "origin", str(tmp_path / "remote.git"))
+    assert srv.client.post(verify, headers=admin, json={"status": "approved"}).status_code == 200
+    assert json.loads(manifest.read_text())["verificationStatus"] == "approved"
+    assert "verificationStatus" not in json.loads((debug / "problem.json").read_text())
     view = srv.client.get("/counterexamples/7").get_json()
     assert view["code"] == "wa.py"
     assert view["examples"] == [{"input": "sample.in", "output": "sample.out"}]
@@ -55,6 +78,9 @@ def test_separate_task_namespaces(srv, monkeypatch, tmp_path):
     run = "/counterexamples/7/run"
     assert srv.client.post(run, headers=headers, json={"input": "1"}).status_code == 200
     assert srv.client.post(run, headers=headers, json={"generator": "x"}).status_code == 400
+    assert srv.client.post(verify, headers=admin, json={"status": "pending"}).status_code == 200
+    assert srv.client.get(catalog).get_json() == []
+    assert srv.client.get("/counterexamples/7").status_code == 404
 
 
 OK = SandboxResult(0, "4\n", "")
