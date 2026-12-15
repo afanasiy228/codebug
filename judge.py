@@ -7,6 +7,7 @@ import json
 import tempfile
 import shutil
 import time
+from task_storage import debug_root
 from runner import get_runner
 from sandbox import SandboxError, run_in_sandbox
 
@@ -34,7 +35,7 @@ RUNNER = get_runner(LANG, SOURCE, BINARY)
 
 def task_dir(task):
     base = os.getenv("TASKS_REPO_DIR", ".tasks_repo")
-    return os.path.join(base, task)
+    return os.path.join(debug_root(base), str(task))
 
 
 def load_json(path):

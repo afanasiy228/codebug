@@ -1,5 +1,8 @@
 import os
 import sys
+from pathlib import Path
+import counterexamples
+from task_storage import debug_root
 from read_api import register_read_api, submission_rows, invalidate_submissions
 import json
 import math
@@ -1240,7 +1243,7 @@ def _sync_tasks_repo_locked(force=False):
         print("Tasks sync failed:", e)
         # Fallback to already cloned local repository if it exists.
         if os.path.isdir(TASKS_REPO_DIR):
-            for name in os.listdir(TASKS_REPO_DIR):
+            for name in os.listdir(debug_root(TASKS_REPO_DIR)):
                 if name.isdigit():
                     return True
         return False
@@ -1249,7 +1252,11 @@ def _sync_tasks_repo_locked(force=False):
 def _ready_tasks_for_read():
     # Existing files are served immediately. Network Git work runs in one worker.
     _ensure_tasks_sync_worker()
-    if os.path.isdir(TASKS_REPO_DIR) and any(name.isdigit() and (os.path.isfile(_problem_path(name)) or os.path.isfile(_meta_path(name))) for name in os.listdir(TASKS_REPO_DIR)):
+    root = debug_root(TASKS_REPO_DIR)
+    if os.path.isdir(root) and any(
+        name.isdigit() and (os.path.isfile(_problem_path(name)) or os.path.isfile(_meta_path(name)))
+        for name in os.listdir(root)
+    ):
         return True
     return sync_tasks_repo()
 
@@ -1343,6 +1350,7 @@ def _reference_match_key(task, code, language):
     relative = files.get("solution")
     if not isinstance(relative, str) or not relative:
         return None
+    git_path = os.path.relpath(task_dir(task), TASKS_REPO_DIR)
     task_root = os.path.realpath(task_dir(task))
     reference_path = os.path.realpath(os.path.join(task_root, relative))
     if os.path.commonpath((task_root, reference_path)) != task_root:
@@ -1359,13 +1367,13 @@ def _reference_match_key(task, code, language):
     try:
         with TASKS_SYNC_LOCK:
             status = subprocess.run(
-                ["git", "-C", TASKS_REPO_DIR, "status", "--porcelain", "--untracked-files=all", "--", str(task)],
+                ["git", "-C", TASKS_REPO_DIR, "status", "--porcelain", "--untracked-files=all", "--", git_path],
                 capture_output=True, text=True, check=True, timeout=5,
             )
             if status.stdout.strip():
                 return None
             tree = subprocess.run(
-                ["git", "-C", TASKS_REPO_DIR, "rev-parse", f"HEAD:{task}"],
+                ["git", "-C", TASKS_REPO_DIR, "rev-parse", f"HEAD:{git_path}"],
                 capture_output=True, text=True, check=True, timeout=5,
             ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -1702,7 +1710,7 @@ def _ensure_tasks_sync_worker():
 
 
 def task_dir(task_id):
-    return os.path.join(TASKS_REPO_DIR, str(task_id))
+    return os.path.join(debug_root(TASKS_REPO_DIR), str(task_id))
 
 
 def normalize_language(lang):
@@ -2109,7 +2117,7 @@ def list_tasks(*, viewer_login=None, viewer_is_admin=False):
     tasks = []
     if not os.path.isdir(TASKS_REPO_DIR):
         return tasks
-    for name in os.listdir(TASKS_REPO_DIR):
+    for name in os.listdir(debug_root(TASKS_REPO_DIR)):
         if not name.isdigit():
             continue
         if not os.path.isfile(_problem_path(name)) and not os.path.isfile(_meta_path(name)):
@@ -2187,7 +2195,7 @@ def _next_task_id():
     existing = []
     if not os.path.isdir(TASKS_REPO_DIR):
         return 0
-    for name in os.listdir(TASKS_REPO_DIR):
+    for name in os.listdir(debug_root(TASKS_REPO_DIR)):
         if name.isdigit():
             existing.append(int(name))
     return (max(existing) + 1) if existing else 0
@@ -2393,22 +2401,23 @@ def _build_problem_v2(task_id, meta, files, tests):
 
 
 def _commit_task_change(task_id, message):
+    git_path = os.path.relpath(task_dir(task_id), TASKS_REPO_DIR)
     _ensure_git_identity()
     subprocess.run(
-        ["git", "-C", TASKS_REPO_DIR, "add", "-A", f"{task_id}"],
+        ["git", "-C", TASKS_REPO_DIR, "add", "-A", "--", git_path],
         check=True,
         capture_output=True,
         text=True
     )
     diff = subprocess.run(
-        ["git", "-C", TASKS_REPO_DIR, "diff", "--cached", "--quiet"],
+        ["git", "-C", TASKS_REPO_DIR, "diff", "--cached", "--quiet", "--", git_path],
         capture_output=True,
         text=True
     )
     if diff.returncode == 0:
         return
     subprocess.run(
-        ["git", "-C", TASKS_REPO_DIR, "commit", "-m", message],
+        ["git", "-C", TASKS_REPO_DIR, "commit", "-m", message, "--", git_path],
         check=True,
         capture_output=True,
         text=True,
@@ -2497,7 +2506,7 @@ def _save_task_payload(task_id, meta, files, tests, commit_message):
     problem_v2 = _build_problem_v2(task_id, meta, files, tests)
     old_problem = read_problem_config(task_id) if os.path.isdir(task_dir(task_id)) else None
     carried_files = _carry_over_task_extras(problem_v2, old_problem)
-    parent = os.path.abspath(TASKS_REPO_DIR)
+    parent = os.path.abspath(debug_root(TASKS_REPO_DIR))
     os.makedirs(parent, exist_ok=True)
     tmp_path = tempfile.mkdtemp(prefix=f".task_{task_id}_", dir=parent)
     final_path = task_dir(task_id)
@@ -3677,6 +3686,61 @@ def tasks_generate_tests():
         return jsonify({"tests": tests})
 
 
+def _visible_counterexample(task_id):
+    if not _ready_tasks_for_read():
+        return None
+    package = counterexamples.load_package(TASKS_REPO_DIR, task_id)
+    if package is None:
+        return None
+    _, task = package
+    if (task.get("verificationStatus") != "approved" or task_hidden_now(task)
+            or task.get("visibility", "public") != "public"):
+        if not _is_admin_request():
+            return None
+    return package
+
+
+@app.get("/counterexamples/<int:task_id>")
+def counterexample_view(task_id):
+    package = _visible_counterexample(task_id)
+    if package is None:
+        return _api_error("task_not_found", 404, "TASK_NOT_FOUND")
+    return jsonify(counterexamples.public_view(*package))
+
+
+@app.post("/counterexamples/<int:task_id>/submit")
+def counterexample_submit(task_id):
+    login, error = _require_user_login()
+    if error:
+        return error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or ("input" in data) == ("generator" in data):
+        return _api_error("invalid_payload", 400, "INVALID_PAYLOAD")
+    if "generator" in data:
+        if data.get("language") not in ("cpp", "python") or not isinstance(data["generator"], str):
+            return _api_error("invalid_generator", 400, "INVALID_GENERATOR")
+        if len(data["generator"].encode()) > MAX_CODE_SIZE_BYTES:
+            return _api_error("code_too_large", 400, "CODE_TOO_LARGE")
+    elif not isinstance(data["input"], str):
+        return _api_error("invalid_input", 400, "INVALID_INPUT")
+    if not _rate_limit("counterexample", login, RUN_SINGLE_RATE_FREE, 60):
+        return _api_error("rate_limit_exceeded", 429, "RATE_LIMIT_EXCEEDED")
+    package = _visible_counterexample(task_id)
+    if package is None:
+        return _api_error("task_not_found", 404, "TASK_NOT_FOUND")
+    slot_error = _acquire_direct_exec_slot()
+    if slot_error is not None:
+        return slot_error
+    try:
+        with _runtime_tempdir("counterexample_") as tmp:
+            verdict = counterexamples.judge(*package, data, Path(tmp))
+    except (SandboxError, OSError, subprocess.TimeoutExpired, ValueError, KeyError):
+        verdict = "JUDGE_ERROR"
+    finally:
+        DIRECT_EXEC_SEMAPHORE.release()
+    return jsonify({"verdict": verdict, "accepted": verdict in ("WA", "TL")})
+
+
 @app.route("/run-single", methods=["POST"])
 def run_single():
     user_login, auth_error = _require_user_login()
@@ -4136,14 +4200,14 @@ def _load_task_difficulties():
     difficulties = {}
     if not os.path.isdir(TASKS_REPO_DIR):
         return difficulties
-    for name in os.listdir(TASKS_REPO_DIR):
+    for name in os.listdir(debug_root(TASKS_REPO_DIR)):
         if not str(name).isdigit():
             continue
-        problem = _read_json(os.path.join(TASKS_REPO_DIR, name, "problem.json")) or {}
+        problem = _read_json(_problem_path(name)) or {}
         if problem:
             difficulties[str(name)] = str(problem.get("difficulty") or "")
             continue
-        meta = _read_json(os.path.join(TASKS_REPO_DIR, name, "meta.json")) or {}
+        meta = _read_json(_meta_path(name)) or {}
         difficulties[str(name)] = str(meta.get("difficulty") or "")
     return difficulties
 
@@ -5494,7 +5558,7 @@ def _telegram_tasks_snapshot():
     pending = 0
     pending_items = []
     if os.path.isdir(TASKS_REPO_DIR):
-        for name in os.listdir(TASKS_REPO_DIR):
+        for name in os.listdir(debug_root(TASKS_REPO_DIR)):
             if not name.isdigit():
                 continue
             problem = read_problem_config(name)

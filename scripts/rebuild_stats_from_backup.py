@@ -74,6 +74,8 @@ def load_task_difficulties(repo_dir: str) -> Dict[str, str]:
     difficulties: Dict[str, str] = {}
     if not repo_dir or not os.path.isdir(repo_dir):
         return difficulties
+    if os.path.isdir(os.path.join(repo_dir, "debug")):
+        repo_dir = os.path.join(repo_dir, "debug")
     for name in os.listdir(repo_dir):
         if not str(name).isdigit():
             continue

@@ -5,7 +5,7 @@
 CodeBug uses a Polygon-compatible task layout as the primary format.
 
 ```
-tasks/<id>/
+debug/<id>/
   problem.json
   statement/
     russian.tex
@@ -29,6 +29,8 @@ tasks/<id>/
     wa.cpp
     tl.cpp
 ```
+
+The task repository also stores independent counterexample packages under `counterexamples/<id>/`. See `counterexamples/README.md` there. Older flat debug repositories remain readable.
 
 ## Current Implementation
 

@@ -119,7 +119,8 @@ def _judge_job(task, source, task_repo):
 
 def run_judge(args):
     task_repo = (ROOT / ".tasks_repo").resolve()
-    source = task_repo / str(args.task) / "solutions" / "main.cpp"
+    task_root = task_repo / "debug" if (task_repo / "debug").is_dir() else task_repo
+    source = task_root / str(args.task) / "solutions" / "main.cpp"
     if not source.is_file():
         raise SystemExit("Local approved C++ reference solution is required")
     if subprocess.run(["docker", "info"], capture_output=True, timeout=10).returncode:

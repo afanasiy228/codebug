@@ -12,6 +12,8 @@ exclude:
   - vendor
   - server.py
   - judge.py
+  - task_storage.py
+  - counterexamples.py
   - read_api.py
   - reference_match.py
   - generator.py

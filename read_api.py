@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+from task_storage import debug_root
 import time
 
 from flask import jsonify, request, send_file
@@ -79,11 +80,11 @@ def register_read_api(app, runtime):
             return runtime._api_error("tasks_sync_failed", 503, "TASKS_SYNC_FAILED")
         # Local metadata mtimes also cover immediate admin edits before a Git commit.
         fingerprint = []
-        for name in sorted(os.listdir(runtime.TASKS_REPO_DIR)):
+        for name in sorted(os.listdir(debug_root(runtime.TASKS_REPO_DIR))):
             if not name.isdigit():
                 continue
             for filename in ("problem.json", "meta.json"):
-                path = os.path.join(runtime.TASKS_REPO_DIR, name, filename)
+                path = os.path.join(runtime.task_dir(name), filename)
                 if os.path.isfile(path):
                     fingerprint.append((name, filename, os.stat(path).st_mtime_ns))
         key = ("task-catalog", tuple(fingerprint))
