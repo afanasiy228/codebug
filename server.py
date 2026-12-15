@@ -3686,6 +3686,11 @@ def tasks_generate_tests():
         return jsonify({"tests": tests})
 
 
+def _counterexample_public(task):
+    return (task.get("verificationStatus") == "approved" and not task_hidden_now(task)
+            and task.get("visibility", "public") == "public")
+
+
 def _visible_counterexample(task_id):
     if not _ready_tasks_for_read():
         return None
@@ -3693,11 +3698,71 @@ def _visible_counterexample(task_id):
     if package is None:
         return None
     _, task = package
-    if (task.get("verificationStatus") != "approved" or task_hidden_now(task)
-            or task.get("visibility", "public") != "public"):
-        if not _is_admin_request():
-            return None
+    if not _counterexample_public(task) and not _is_admin_request():
+        return None
     return package
+
+
+@app.get("/counterexamples/catalog")
+def counterexample_catalog():
+    if not _ready_tasks_for_read():
+        return _api_error("tasks_sync_failed", 503)
+    admin = _is_admin_request()
+    rows = []
+    for path in (Path(TASKS_REPO_DIR) / "counterexamples").glob("*/problem.json"):
+        if not path.parent.name.isdigit():
+            continue
+        task = _read_json(str(path)) or {}
+        if task.get("mode") != "counterexample" or task.get("id") != int(path.parent.name):
+            continue
+        if not admin and not _counterexample_public(task):
+            continue
+        rows.append({key: task.get(key) for key in
+                     ("id", "title", "language", "difficulty", "verificationStatus")})
+    return jsonify(sorted(rows, key=lambda row: row["id"]))
+
+
+@app.get("/counterexamples/state")
+def counterexample_state():
+    login, error = _require_user_login()
+    if error:
+        return error
+    state = db.reference(f"counterexampleProgress/{login}").get() or {}
+    history = list((state.get("history") or {}).values())
+    history.sort(key=lambda row: row["timestamp"], reverse=True)
+    return jsonify(history=history, wait=max(0, (state.get("reservation") or {}).get("until", 0) - time.time()))
+
+
+@app.post("/counterexamples/<int:task_id>/run")
+def counterexample_run(task_id):
+    login, error = _require_user_login()
+    if error:
+        return error
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or set(payload) != {"input"} or not isinstance(payload["input"], str):
+        return _api_error("invalid_input", 400)
+    package = _visible_counterexample(task_id)
+    if package is None:
+        return _api_error("task_not_found", 404)
+    root, task = package
+    data = payload["input"]
+    if len(data.encode()) > task["limits"]["inputBytes"]:
+        return _api_error("input_too_large", 400)
+    slot_error = _acquire_direct_exec_slot()
+    if slot_error is not None:
+        return slot_error
+    try:
+        with _runtime_tempdir("counter_run_") as tmp:
+            source = counterexamples.read_file(root, task["files"]["code"])
+            result = counterexamples.run_program(Path(tmp) / "code", source, task["language"],
+                                                 data, task["limits"]["timeMs"] / 1000)
+            if result and result.timeout:
+                return jsonify(message="Превышено время выполнения")
+            if not counterexamples.completed(result):
+                return jsonify(message="Ошибка выполнения")
+            return jsonify(message=result.stdout or "Программа ничего не вывела")
+    finally:
+        DIRECT_EXEC_SEMAPHORE.release()
 
 
 @app.get("/counterexamples/<int:task_id>")
@@ -3717,14 +3782,12 @@ def counterexample_submit(task_id):
     if not isinstance(data, dict) or ("input" in data) == ("generator" in data):
         return _api_error("invalid_payload", 400, "INVALID_PAYLOAD")
     if "generator" in data:
-        if data.get("language") not in ("cpp", "python") or not isinstance(data["generator"], str):
+        if data.get("language") != "cpp" or not isinstance(data["generator"], str):
             return _api_error("invalid_generator", 400, "INVALID_GENERATOR")
         if len(data["generator"].encode()) > MAX_CODE_SIZE_BYTES:
             return _api_error("code_too_large", 400, "CODE_TOO_LARGE")
     elif not isinstance(data["input"], str):
         return _api_error("invalid_input", 400, "INVALID_INPUT")
-    if not _rate_limit("counterexample", login, RUN_SINGLE_RATE_FREE, 60):
-        return _api_error("rate_limit_exceeded", 429, "RATE_LIMIT_EXCEEDED")
     package = _visible_counterexample(task_id)
     if package is None:
         return _api_error("task_not_found", 404, "TASK_NOT_FOUND")
@@ -3732,8 +3795,26 @@ def counterexample_submit(task_id):
     if slot_error is not None:
         return slot_error
     try:
+        progress = db.reference(f"counterexampleProgress/{login}")
+        now = time.time()
+
+        request_id = secrets.token_hex(16)
+
+        def reserve(previous):
+            if previous and previous["until"] > now:
+                return previous
+            return {"until": now + 30, "id": request_id}
+
+        reservation = progress.child("reservation").transaction(reserve)
+        if reservation["id"] != request_id:
+            return jsonify(wait=reservation["until"] - now, message="Подождите до следующей посылки."), 429
         with _runtime_tempdir("counterexample_") as tmp:
             verdict = counterexamples.judge(*package, data, Path(tmp))
+        progress.child("history").push().set({
+            "id": task_id, "timestamp": int(now * 1000), "verdict": verdict,
+            "mode": "C++17" if "generator" in data else "Тест",
+            "accepted": verdict in ("WA", "TL"),
+        })
     except (SandboxError, OSError, subprocess.TimeoutExpired, ValueError, KeyError):
         verdict = "JUDGE_ERROR"
     finally:

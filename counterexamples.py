@@ -30,6 +30,7 @@ def public_view(root, task):
         "title": task["title"],
         "language": task["language"],
         "limits": task["limits"],
+        "generatorTemplate": task.get("generatorTemplate"),
         "statement": read_file(root, task["statement"]),
         "examples": [
             {key: read_file(root, example[key]) for key in ("input", "output")}

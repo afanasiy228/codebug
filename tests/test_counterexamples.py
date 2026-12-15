@@ -44,6 +44,17 @@ def test_separate_task_namespaces(srv, monkeypatch, tmp_path):
     monkeypatch.setattr(counterexamples, "judge", lambda *args: "WA")
     result = srv.client.post(url, headers=headers, json={"input": "1"})
     assert result.get_json() == {"accepted": True, "verdict": "WA"}
+    assert srv.client.post(url, headers=headers, json={"generator": "x", "language": "python"}).status_code == 400
+    second = srv.client.post(url, headers=headers, json={"generator": "x", "language": "cpp"})
+    assert second.status_code == 429
+    assert 0 < second.get_json()["wait"] <= 30
+    state = srv.client.get("/counterexamples/state", headers=headers).get_json()
+    assert len(state["history"]) == 1 and state["history"][0]["id"] == 7
+    assert srv.client.get("/counterexamples/catalog").get_json()[0]["title"] == "Counter"
+    monkeypatch.setattr(counterexamples, "run_program", lambda *args: OK)
+    run = "/counterexamples/7/run"
+    assert srv.client.post(run, headers=headers, json={"input": "1"}).status_code == 200
+    assert srv.client.post(run, headers=headers, json={"generator": "x"}).status_code == 400
 
 
 OK = SandboxResult(0, "4\n", "")

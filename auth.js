@@ -410,7 +410,7 @@ function codebugPlural(n, one, few, many) {
 
 const NAV_ITEMS = [
     { href: "index.html", label: "Главное", aliases: ["", "index.html"] },
-    { href: "train.html", label: "Тренировка", aliases: ["train.html", "problem.html"] },
+    { href: "train.html", label: "Тренировка", aliases: ["train.html", "problem.html", "counterexample.html"] },
     { href: "contests.html", label: "Соревнования", aliases: ["contests.html", "contest.html"] },
     { href: "rating.html", label: "Рейтинг", aliases: ["rating.html"] },
     { href: "donate.html", label: "Подписка", aliases: ["donate.html"] },

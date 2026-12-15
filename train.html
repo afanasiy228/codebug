@@ -1231,6 +1231,9 @@
     <script>
         (() => {
             const modes = document.querySelector(".training-mode");
+            if (location.hash === "#counterexamples") {
+                modes.querySelector('[value="counterexample"]').checked = true;
+            }
             const underline = document.createElement("span");
             underline.className = "mode-underline";
             modes.querySelector("input:checked").closest("label").append(underline);
@@ -1261,6 +1264,50 @@
     <script src="firebase.js?v=20261030-1"></script>
     <script src="auth.js?v=20261103-1"></script>
     <script>
+        let counterMode = document.querySelector('[name="trainingMode"]:checked').value === "counterexample";
+        let counterTasks = [];
+        let counterSolved = new Set();
+
+        function taskUrl(id) {
+            return (counterMode ? "counterexample.html" : "problem.html") + "?id=" + id;
+        }
+
+        async function refreshCounters() {
+            const token = getUser() ? await getFreshAuthToken({ timeoutMs: 5000 }) : null;
+            const options = { cache: "no-store", headers: token ? { Authorization: "Bearer " + token } : {} };
+            const list = await CodeBugData.json("/counterexamples/catalog", options);
+            counterTasks = list;
+            if (counterMode) {
+                syncDifficultyFilter();
+                renderTaskList();
+            }
+            if (token) {
+                const state = await CodeBugData.json("/counterexamples/state", options);
+                counterSolved = new Set(state.history.filter(row => row.accepted).map(row => row.id));
+                if (counterMode) renderTaskList();
+            }
+        }
+
+        function selectTrainingMode() {
+            counterMode = document.querySelector('[name="trainingMode"]:checked').value === "counterexample";
+            history.replaceState(null, "", counterMode ? "#counterexamples" : "#debug");
+            document.querySelector(".suggest-wrap").hidden = counterMode;
+            document.querySelector('#languageFilter option[value="python"]').disabled = counterMode;
+            for (const id of ["languageFilter","difficultyFilter","searchInput"]) {
+                document.getElementById(id).value = "";
+            }
+            syncDifficultyFilter();
+            renderTaskList();
+            renderPendingTasks();
+            if (counterMode) {
+                refreshCounters().catch(() => {
+                    if (counterMode && !counterTasks.length) {
+                        document.getElementById("empty").textContent = "Не удалось загрузить контрпримеры.";
+                    }
+                });
+            }
+        }
+
         let problems = [];
         let visibleProblems = [];
         let hiddenMap = {};
@@ -1362,6 +1409,7 @@
         }
 
         function isTaskSolved(taskId) {
+            if (counterMode) return counterSolved.has(taskId);
             return !!solvedMap[String(taskId)] || !!solvedMap[taskId];
         }
 
@@ -1478,7 +1526,7 @@
             if (!select) return;
 
             const currentValue = select.value;
-            const source = isAdmin ? problems : visibleProblems;
+            const source = counterMode ? counterTasks : (isAdmin ? problems : visibleProblems);
             const order = Object.keys(XP_BY_DIFFICULTY);
             const difficulties = [...new Set(source
                 .map((problem) => String(problem.difficulty || "").trim().toLowerCase())
@@ -1603,7 +1651,7 @@
         }
 
         function filteredProblems() {
-            const baseList = visibleProblems;
+            const baseList = counterMode ? counterTasks : visibleProblems;
             const difficulty = document.getElementById("difficultyFilter").value;
             const language = document.getElementById("languageFilter").value;
             const query = document.getElementById("searchInput").value.trim().toLowerCase();
@@ -1611,7 +1659,7 @@
             return baseList.filter((p) => {
                 if (difficulty && p.difficulty !== difficulty) return false;
                 if (language && (p.language || "cpp") !== language) return false;
-                if (query && !taskSearchText(p).includes(query)) return false;
+                if (query && !(counterMode ? p.title.toLowerCase() : taskSearchText(p)).includes(query)) return false;
                 const solved = isTaskSolved(p.id);
                 if (currentStatusFilter === "solved" && !solved) return false;
                 if (currentStatusFilter === "unsolved" && solved) return false;
@@ -1620,10 +1668,11 @@
         }
 
         function createTaskRow(p) {
+                const canManage = isAdmin && !counterMode;
                 const solved = isTaskSolved(p.id);
                 const diff = difficultyMeta(p.difficulty);
                 const safeTitle = escapeHtml(p.title);
-                const kindBadges = taskKinds(p)
+                const kindBadges = counterMode ? "" : taskKinds(p)
                     .map((k) => `<div class="task-tags kind-${escapeHtml(k.key)}">${escapeHtml(k.label)}</div>`)
                     .join("");
                 const languageLabel = taskLanguageLabel(p.language);
@@ -1631,18 +1680,18 @@
 
                 const li = document.createElement("li");
                 li.className = "task-row";
-                li.dataset.href = `problem.html?id=${p.id}`;
+                li.dataset.href = taskUrl(p.id);
                 li.innerHTML = `
                     <div class="task-left">
                         <span class="solve-mark ${solved ? "solved" : ""}">
                             ${solved ? `<i class="solve-icon" data-lucide="check" aria-hidden="true"></i>` : ""}
                         </span>
                         <div class="task-copy">
-                            <a class="task-title" href="problem.html?id=${p.id}">${safeTitle}</a>
-                            <div class="task-kinds">${kindBadges}</div>
+                            <a class="task-title" href="${li.dataset.href}">${safeTitle}</a>
+                            ${kindBadges ? `<div class="task-kinds">${kindBadges}</div>` : ""}
                         </div>
                     </div>
-                    <div class="task-right ${isAdmin ? "with-admin-actions" : ""}">
+                    <div class="task-right ${canManage ? "with-admin-actions" : ""}">
                         <div class="difficulty-block" style="--diff-color: ${escapeHtml(diff.color)}">
                             <div class="difficulty-name">${escapeHtml(diff.label)}</div>
                             <div class="difficulty-scale">${buildDifficultyScale(diff)}</div>
@@ -1652,10 +1701,10 @@
                             <i class="exp-icon" data-lucide="zap" aria-hidden="true"></i>
                             ${exp} опыта
                         </div>
-                        ${isAdmin ? '<div class="task-admin-actions"></div>' : ""}
+                        ${canManage ? '<div class="task-admin-actions"></div>' : ""}
                     </div>
                 `;
-                if (isAdmin) {
+                if (canManage) {
                     const actions = li.querySelector(".task-admin-actions");
                     const verification = document.createElement("button");
                     verification.type = "button";
@@ -1692,6 +1741,8 @@
             const rows = filteredProblems();
             list.innerHTML = "";
             list.setAttribute("aria-busy", "false");
+            empty.textContent = counterMode && !counterTasks.length
+                ? "Пока нет доступных задач на поиск контрпримера." : "Задачи не найдены.";
             empty.style.display = rows.length ? "none" : "block";
 
             rows.forEach((p) => {
@@ -1776,9 +1827,9 @@
             const section = document.getElementById("pendingTasksSection");
             const approvedHeading = document.getElementById("approvedTasksHeading");
             if (!section) return;
-            section.hidden = !isAdmin;
-            if (approvedHeading) approvedHeading.hidden = !isAdmin;
-            if (!isAdmin) return;
+            section.hidden = counterMode || !isAdmin;
+            if (approvedHeading) approvedHeading.hidden = counterMode || !isAdmin;
+            if (counterMode || !isAdmin) return;
 
             const list = document.getElementById("pendingTaskList");
             const empty = document.getElementById("pendingTasksEmpty");
@@ -1804,7 +1855,7 @@
                 return;
             }
             const idx = Math.floor(Math.random() * rows.length);
-            window.location.href = `problem.html?id=${rows[idx].id}`;
+            window.location.href = taskUrl(rows[idx].id);
         }
 
         function openSuggestModal() {
@@ -1910,7 +1961,7 @@
             loadHiddenMap().then(map => { hiddenMap = map; CodeBugData.write("hidden-tasks", map); if (problems.length) applyCatalog(problems); });
             const publicRequest = loadProblems().then(applyCatalog).catch(error => {
                 console.warn("catalog refresh failed", error);
-                if (!cached) {
+                if (!cached && !counterMode) {
                     document.getElementById("taskList").innerHTML = "";
                     const empty = document.getElementById("empty");
                     empty.style.display = "block"; empty.textContent = "Не удалось загрузить задачи. Обнови страницу, чтобы повторить.";
@@ -1950,6 +2001,11 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
+            document.querySelector(".training-mode").addEventListener("change", selectTrainingMode);
+            if (counterMode) selectTrainingMode();
+            window.addEventListener("pageshow", event => {
+                if (event.persisted && counterMode) refreshCounters().catch(console.warn);
+            });
             bindFilters();
             refreshLucideIcons();
             initTraining();

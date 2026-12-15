@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Задача — CodeBug</title>
+    <meta name="description" content="Задача CodeBug: решение на C++ с ошибкой. Найди баг, исправь код и проверь его на тестах.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="CodeBug">
+    <meta property="og:title" content="Задача — CodeBug">
+    <meta property="og:description" content="Задача CodeBug: решение на C++ с ошибкой. Найди баг, исправь код и проверь его на тестах.">
+    <meta property="og:image" content="https://codebug.online/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="CodeBug: найди контрпример">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="/logo.png?v=3">
+
+    <style>
+         :root {
+            --bg: #050505;
+            --bg-strong: #0B0B0B;
+            --ink: #FFFFFF;
+            --muted: #B0B0B0;
+            --accent: #F59E0B;
+            --accent-strong: #FBBF24;
+            --warm: #F59E0B;
+            --card: #121212;
+            --stroke: rgba(255, 255, 255, 0.08);
+            --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+            --radius-lg: 22px;
+            --radius-md: 14px;
+        }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            overflow: hidden;
+            background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.08), transparent 60%),
+                radial-gradient(circle at bottom left, rgba(255, 255, 255, 0.03), transparent 70%), linear-gradient(180deg, var(--bg), var(--bg-strong));
+        }
+
+         ::selection {
+            background: rgba(245, 158, 11, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+        /* HEADER */
+
+        header {
+            height: 72px;
+            padding: 0 4vw;
+            background: rgba(5, 5, 5, 0.88);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(12px);
+            box-shadow: none;
+        }
+
+        .logo {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: var(--ink);
+        }
+
+        nav a {
+            margin-left: 20px;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        nav a:hover {
+            color: var(--accent);
+        }
+        /* LAYOUT */
+
+        table td,
+        table th {
+            text-align: center;
+        }
+
+        table {
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .split-v {
+            display: flex;
+            height: calc(100vh - 72px);
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .io-block {
+            background: #fff;
+            border: 1px solid var(--stroke);
+            padding: 10px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            margin-top: 4px;
+        }
+
+        .left {
+            width: 40%;
+            min-width: 260px;
+            max-width: 70%;
+            padding: 20px;
+            background: var(--card);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .section-title {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            margin: 22px 0 10px;
+            font-size: 18px;
+            color: var(--ink);
+        }
+
+        .splitter-v {
+            width: 6px;
+            cursor: col-resize;
+            background: rgba(255, 255, 255, 0.08);
+            flex-shrink: 0;
+        }
+
+        .splitter-v:hover {
+            background: var(--accent);
+        }
+
+        .right {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: rgba(18, 18, 18, 0.72);
+            overflow: hidden;
+        }
+
+        #editorArea {
+            flex: 1;
+            min-height: 180px;
+            overflow: hidden;
+            padding: 18px 18px 0;
+        }
+
+        .editor-wrap {
+            position: relative;
+            height: 100%;
+            width: 100%;
+            background: #0B0B0B;
+            border: 1px solid var(--stroke);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .editor-feedback {
+            position: absolute;
+            top: 42px;
+            right: 12px;
+            z-index: 4;
+            color: #d9aa88;
+            background: #171411;
+            border-radius: 6px;
+            font-size: 12px;
+            padding: 5px 8px;
+            pointer-events: none;
+        }
+
+        .editor-feedback:empty { display: none; }
+
+        .change-counter {
+            position: absolute;
+            right: 14px;
+            bottom: 12px;
+            z-index: 4;
+            padding: 4px 9px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            background: rgba(20, 18, 16, 0.92);
+            color: #a8a29a;
+            font: 600 12px/1.2 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+            pointer-events: auto;
+            transition: color .2s, border-color .2s;
+        }
+
+        .change-counter.is-full { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+        .change-counter.is-over { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
+
+        .right .btn,
+        .right .run-button {
+            background: #d6a079 !important;
+            color: #24180f !important;
+            box-shadow: none !important;
+        }
+
+        .right .btn:hover,
+        .right .run-button:hover { background: #e0af8b !important; }
+
+        .right .reset-code-btn {
+            background: #1c1916 !important;
+            color: #d7b295 !important;
+            border: 1px solid #393029 !important;
+            box-shadow: none !important;
+        }
+
+        .right button:disabled { opacity: 0.5; cursor: default; }
+
+        .custom-run {
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--stroke);
+            padding-bottom: 12px;
+        }
+
+        .custom-run summary {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            list-style: none;
+            color: #cfb39d;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 3px 0;
+        }
+
+        .custom-run summary::-webkit-details-marker { display: none; }
+        .custom-run summary::before { content: ">_"; font-family: monospace; color: #a78870; }
+        .custom-run summary::after {
+            content: "";
+            margin-left: auto;
+            width: 16px;
+            height: 16px;
+            background: currentColor;
+            transform: rotate(-90deg);
+            transition: transform .25s cubic-bezier(.2, .9, .25, 1);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m8%2010.3%204%204%204-4%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m8%2010.3%204%204%204-4%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+        }
+        .custom-run[open] summary::after { transform: none; }
+        .custom-run summary:focus-visible { outline: 2px solid #d6a079; outline-offset: 5px; }
+        .run-hint { margin: 10px 0 14px; font-size: 12px; color: #8f8983; }
+        .run-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .run-field { min-width: 0; }
+        .run-field label { display: block; font-size: 12px; color: #b9b3ad; margin-bottom: 7px; }
+        .run-field textarea,
+        .run-field pre {
+            display: block;
+            width: 100%;
+            height: 100px;
+            margin: 0;
+            padding: 10px 12px;
+            border: 1px solid #2d2824 !important;
+            border-radius: 9px;
+            background: #0e0d0c !important;
+            color: #ddd6cf !important;
+            font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+            overflow: auto;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            resize: vertical;
+        }
+        .run-field textarea:focus { outline: 1px solid #9e795d; box-shadow: none !important; }
+        .run-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+        .run-button { padding: 8px 14px; border: 0; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .run-status { font-size: 12px; color: #a9a29a; }
+        .run-status[data-error="true"] { color: #df9e93; }
+        @media (max-width: 640px) {
+            .run-fields { grid-template-columns: 1fr; }
+        }
+
+        .reset-code-btn {
+            position: absolute;
+            top: 8px;
+            right: 44px;
+            height: 28px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.025);
+            color: rgba(230, 237, 243, 0.62);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 3;
+            padding: 0 9px;
+            transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .reset-code-btn:hover {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: rgba(255, 255, 255, 0.08);
+            color: rgba(230, 237, 243, 0.9);
+        }
+
+        #editor {
+            height: 100%;
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+        }
+
+        .splitter-h {
+            height: 6px;
+            cursor: row-resize;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .splitter-h:hover {
+            background: var(--accent);
+        }
+        /* SUBMISSIONS PANEL */
+
+        #testsPanel {
+            height: 240px;
+            min-height: 120px;
+            background: var(--card);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 16px 18px;
+            overflow-y: auto;
+        }
+
+        .panel-title {
+            margin: 0 0 10px;
+            color: var(--ink);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 16px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            color: var(--ink);
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 8px;
+            font-size: 14px;
+        }
+
+        th {
+            color: var(--ink);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .ctrl {
+            display: flex;
+            gap: 12px;
+            padding: 12px 18px 18px;
+            background: var(--card);
+            border-top: 1px solid var(--stroke);
+        }
+
+        #taskStatement {
+            font-size: 16.5px;
+            line-height: 1.45;
+        }
+
+        .statement-hint {
+            margin: 18px 0 6px;
+            border: 1px dashed rgba(245, 158, 11, 0.35);
+            border-radius: 12px;
+            background: rgba(245, 158, 11, 0.04);
+        }
+
+        .statement-hint > summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 14px;
+            color: #fbbf24;
+            font-weight: 600;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .statement-hint > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .statement-hint > summary::after {
+            content: "Попробуй сначала сам";
+            margin-left: auto;
+            color: #8a8984;
+            font-size: 12.5px;
+            font-weight: 500;
+        }
+
+        .statement-hint[open] > summary::after {
+            content: "Скрыть";
+        }
+
+        .statement-hint-body {
+            padding: 0 14px 12px;
+        }
+
+        #taskHelp {
+            font-size: 16.5px;
+            line-height: 1.45;
+        }
+
+        .admin-review {
+            margin: 24px 0 8px;
+            padding: 16px;
+            border: 1px solid rgba(214, 160, 121, 0.35);
+            border-radius: 12px;
+            background: rgba(214, 160, 121, 0.06);
+        }
+
+        .admin-review[hidden] { display: none; }
+        .admin-review-title { margin: 0 0 10px; color: #d6a079; font-size: 15px; }
+        .admin-review details + details { margin-top: 8px; }
+        .admin-review summary { cursor: pointer; color: #cfb39d; font-weight: 600; }
+        .admin-review-content { margin-top: 12px; line-height: 1.5; }
+        .admin-review-code {
+            margin: 12px 0 0;
+            padding: 12px;
+            overflow: auto;
+            border: 1px solid var(--stroke);
+            border-radius: 8px;
+            background: #0e0d0c;
+            color: #ddd6cf;
+            font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+            white-space: pre;
+        }
+
+        .task-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 12px 0 18px;
+        }
+
+        .statement-toolbar {
+            display: flex;
+            justify-content: flex-start;
+            margin: 2px 0 8px;
+        }
+
+        .language-switch {
+            display: inline-flex;
+            gap: 10px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+        }
+
+        .lang-btn {
+            min-width: 30px;
+            padding: 2px 0 3px;
+            border: 0 !important;
+            border-bottom: 1px solid transparent !important;
+            border-radius: 0;
+            background: transparent !important;
+            color: var(--muted) !important;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: none !important;
+        }
+
+        .lang-btn.active {
+            background: transparent !important;
+            border-bottom-color: rgba(245, 158, 11, 0.62) !important;
+            color: var(--accent) !important;
+        }
+
+        .task-tag {
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(245, 158, 11, 0.12);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            background: var(--accent);
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #fff;
+            box-shadow: 0 12px 24px rgba(245, 158, 11, 0.25);
+        }
+
+        .btn:hover {
+            background: var(--accent-strong);
+        }
+
+        .testcase {
+            margin-bottom: 12px;
+            background: #fff;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid var(--stroke);
+            white-space: pre-wrap;
+        }
+
+        .kf-block {
+            margin-top: 20px;
+        }
+
+        .kf-title {
+            font-weight: 700;
+            margin-bottom: 6px;
+            font-size: 16px;
+            color: var(--ink);
+        }
+
+        .kf-io {
+            background: #fff;
+            border: 1px solid var(--stroke);
+            border-radius: 8px;
+            padding: 0;
+            margin-bottom: 22px;
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) max-content;
+            align-items: center;
+            column-gap: 12px;
+        }
+
+        .kf-copy {
+            grid-column: 2;
+            grid-row: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px 10px 10px 0;
+            background: #f8f1e6;
+            border: 1px solid var(--stroke);
+            padding: 4px 10px;
+            font-size: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--ink);
+            font-family: inherit;
+            line-height: 1.25;
+        }
+
+        .kf-copy:hover {
+            border-color: var(--accent);
+        }
+
+        .kf-pre {
+            grid-column: 1;
+            grid-row: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+            padding: 16px;
+            margin: 0;
+            font-family: monospace;
+            font-size: 15px;
+            line-height: 1.35;
+            color: var(--ink);
+            background: transparent;
+        }
+
+        .kf-pre {
+            font-size: 13.5px;
+            padding: 10px;
+            line-height: 1.25;
+        }
+
+        .testcase-block {
+            margin-bottom: 70px;
+            /* ровно один маленький отступ */
+        }
+
+        #taskTitle {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            margin-top: 0;
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(18px);
+            animation: fadeUp 0.7s ease forwards;
+            animation-delay: var(--delay, 0s);
+        }
+
+        @keyframes fadeUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 980px) {
+            body {
+                overflow: auto;
+            }
+            .left.reveal,
+            .right.reveal {
+                animation: none;
+                opacity: 1;
+                transform: none;
+            }
+            .split-v {
+                flex-direction: column;
+                height: auto;
+            }
+            .left {
+                width: 100%;
+                max-width: 100%;
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .right {
+                flex: none;
+                width: 100%;
+                overflow: visible;
+            }
+            #editorArea {
+                flex: none;
+                height: 430px;
+            }
+            .splitter-v,
+            .splitter-h {
+                display: none;
+            }
+            #editorArea {
+                padding: 16px;
+            }
+            #testsPanel {
+                height: auto;
+                min-height: 160px;
+            }
+            .ctrl {
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 640px) {
+            header {
+                padding: 0 20px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .reveal {
+                animation: none;
+                opacity: 1;
+                transform: none;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="theme-dark.css">
+    <link rel="stylesheet" id="site-shell-style" href="site-shell.css">
+    <link rel="stylesheet" href="counter.css">
+</head>
+<body class="cb-footer-layout">
+
+    <header class="cb-site-header">
+        <div class="logo">CodeBug</div>
+        <nav id="nav-links"></nav>
+    </header>
+    <script src="public-config.js"></script>
+    <script src="site-data.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
+    <script src="firebase.js"></script>
+    <script src="auth.js"></script>
+    <div class="split-v">
+
+        <!-- LEFT -->
+        <div class="left reveal" id="leftPanel" style="--delay: 0s;">
+            <h1 id="taskTitle">...</h1>
+            <div id="taskStatement">
+                <p id="statement"></p>
+                <h2 class="section-title">Формат входных данных</h2>
+                <p id="limits"></p>
+                <h2 class="section-title">Формат выходных данных</h2>
+                <p id="output"></p>
+            </div>
+            <h2 class="section-title">Примеры тестов</h2>
+            <div id="examples"><div class="testcase-block">
+                <div class="kf-title">Ввод</div>
+                <div class="kf-io">
+                    <button class="kf-copy">Скопировать</button>
+                    <pre class="kf-pre" id="example"></pre>
+                </div>
+                <div class="kf-title">Вывод</div>
+                <div class="kf-io">
+                    <button class="kf-copy">Скопировать</button>
+                    <pre class="kf-pre" id="answer"></pre>
+                </div>
+            </div>
+            </div>
+        </div>
+        <div class="splitter-v" id="vSplit"></div>
+        <div class="right reveal" style="--delay:0.08s">
+            <div id="editorArea">
+                <div class="editor-wrap">
+                    <div id="editor" tabindex="0" aria-label="Решение с ошибкой на C++17"></div>
+                    <span class="change-counter">C++17 · Только чтение</span>
+                </div>
+            </div>
+            <div class="splitter-h" id="hSplit"></div>
+            <div id="testsPanel">
+                <div class="modes">
+                    <button id="manualTab" class="lang-btn active" aria-pressed="true">Свой тест</button>
+                    <button id="generatorTab" class="lang-btn" aria-pressed="false">Генератор C++17</button>
+                    <button id="sample">Вставить пример</button>
+                </div>
+                <div class="run-fields" id="manual">
+                    <div class="run-field">
+                        <label for="customInput">Входные данные</label>
+                        <textarea id="customInput" spellcheck="false" placeholder="Введите свой тест"></textarea>
+                    </div>
+                    <div class="run-field">
+                        <label for="customOutput">Вывод решения с ошибкой</label>
+                        <pre id="customOutput" aria-live="polite"></pre>
+                    </div>
+                </div>
+                <div id="generator" class="run-field" hidden>
+                    <textarea aria-label="Генератор C++17" id="source" spellcheck="false"></textarea>
+                </div>
+                <h3 class="panel-title">Посылки</h3>
+                <table>
+                    <thead><tr><th>#</th><th>Формат</th><th>Статус</th><th>Время</th></tr></thead>
+                    <tbody id="subs"></tbody>
+                </table>
+            </div>
+            <div class="ctrl">
+                <button class="btn" id="submit">Отправить</button>
+                <button id="run" title="Запустить только решение с ошибкой на своих данных">Запустить код</button>
+                <span id="status" role="status"></span>
+            </div>
+        </div>
+    </div>
+    <script src="counterexample.js"></script>
+</body>
+</html>

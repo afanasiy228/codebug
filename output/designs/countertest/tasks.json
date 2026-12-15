@@ -1,0 +1,110 @@
+[
+  {
+    "id": "first",
+    "title": "Первая единица",
+    "language": "cpp",
+    "difficulty": "easy",
+    "statement": "Дан массив a длины n, состоящий из нулей и единиц. Найдите наименьший индекс i, для которого aᵢ = 1. Элементы нумеруются с единицы.",
+    "limits": "В первой строке задано целое число n (1 ≤ n ≤ 1 000 001). Вторая строка содержит n целых чисел a₁, …, aₙ (aᵢ ∈ {0, 1}).",
+    "output": "Выведите индекс первой единицы. Если все элементы равны нулю, выведите −1.",
+    "example": "5\n0 0 1 0 1",
+    "answer": "3",
+    "code": "#include <iostream>\n#include <vector>\n\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n\n    vector<int> a(n);\n    for (int& x : a) {\n        cin >> x;\n    }\n\n    int answer = -1;\n    for (int i = 0; i < n - 1; ++i) {\n        if (a[i] == 1) {\n            answer = i + 1;\n            break;\n        }\n    }\n\n    cout << answer << '\\n';\n    return 0;\n}"
+  },
+  {
+    "id": "1591A",
+    "title": "Жизнь цветка",
+    "statement": "В начале первого дня высота цветка равна 1 см. Полив добавляет 1 см, а если вчера цветок тоже поливали, он добавляет 5 см вместо одного. Без воды цветок не растёт. Два дня подряд без полива убивают его навсегда. Выведите итоговую высоту или −1, если цветок погиб.",
+    "limits": "В первой строке задано число дней n (1 ≤ n ≤ 100). Во второй строке записаны n чисел aᵢ. Если aᵢ = 1, в день i цветок полили. Если aᵢ = 0, полив пропустили.",
+    "example": "3\n0 1 1",
+    "answer": "7",
+    "code": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    vector<int> days(n);\n    for (int& day : days) cin >> day;\n\n    int height = 1;\n    for (int i = 0; i < n; ++i) {\n        if (days[i]) {\n            height += (i > 0 && days[i - 1]) ? 5 : 1;\n        } else if (i > 0 && !days[i - 1]) {\n            height = -1;\n        }\n    }\n    cout << height;\n}",
+    "difficulty": "easy",
+    "output": "Высота цветка в сантиметрах или −1, если он погиб.",
+    "language": "cpp"
+  },
+  {
+    "id": "1619B",
+    "title": "Квадраты и кубы",
+    "statement": "Сколько чисел от 1 до n включительно являются квадратом или кубом положительного целого числа? Число, подходящее под оба условия, учитывайте один раз.",
+    "limits": "В единственной строке задано целое число n (1 ≤ n ≤ 10⁹).",
+    "example": "10",
+    "answer": "4",
+    "code": "#include <iostream>\n#include <cmath>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    int count = static_cast<int>(sqrt(n));\n\n    for (long long x = 2; x * x * x <= n; ++x) {\n        ++count;\n    }\n    cout << count;\n}",
+    "difficulty": "easy",
+    "output": "Количество подходящих чисел.",
+    "language": "cpp"
+  },
+  {
+    "id": "1607B",
+    "title": "Нечётный кузнечик",
+    "statement": "Кузнечик стартует в точке x. На шаге i он прыгает ровно на i единиц. Из чётной координаты он прыгает влево, из нечётной — вправо. Нумерация шагов начинается с 1. Выведите координату после n прыжков.",
+    "limits": "В одной строке заданы два целых числа x и n (−10¹⁴ ≤ x ≤ 10¹⁴, 0 ≤ n ≤ 10¹⁴).",
+    "example": "10 10",
+    "answer": "11",
+    "code": "#include <iostream>\nusing namespace std;\n\nint main() {\n    long long x, n;\n    cin >> x >> n;\n\n    int sign = (x % 2 == 0) ? 1 : -1;\n    long long moves[] = {0, -n, 1, n - 1};\n    cout << x + sign * moves[n % 4];\n}",
+    "difficulty": "easy",
+    "output": "Координата кузнечика после n прыжков.",
+    "language": "cpp"
+  },
+  {
+    "id": "1579E2",
+    "title": "Инверсии в деке",
+    "statement": "Читайте элементы массива слева направо. Каждый следующий элемент можно поставить в начало или в конец изначально пустой очереди. Минимизируйте число инверсий после всех вставок. Инверсия — пара позиций i < j, где левое значение строго больше правого.",
+    "limits": "В первой строке задано целое число n (1 ≤ n ≤ 200). Во второй строке записаны n целых чисел aᵢ (−10⁹ ≤ aᵢ ≤ 10⁹) в порядке вставки.",
+    "example": "3\n3 1 2",
+    "answer": "1",
+    "code": "#include <iostream>\n#include <algorithm>\n#include <vector>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    vector<int> seen;\n    int cost = 0;\n\n    for (int i = 0; i < n; ++i) {\n        int x;\n        cin >> x;\n        auto pos = lower_bound(seen.begin(), seen.end(), x);\n        int left = pos - seen.begin();\n        int right = i - left;\n        cost += min(left, right);\n        seen.insert(pos, x);\n    }\n    cout << cost;\n}",
+    "difficulty": "hard",
+    "output": "Минимальное число инверсий.",
+    "language": "cpp"
+  },
+  {
+    "id": "1591D",
+    "title": "Сортировка тройками",
+    "statement": "За ход выберите три разные позиции i, j, k. Одновременно перенесите значение из i в j, из j в k, из k в i. Можно сделать сколько угодно ходов, включая ноль. Выведите YES, если массив можно упорядочить по неубыванию, иначе NO.",
+    "limits": "В первой строке задано целое число n (1 ≤ n ≤ 200). Во второй строке записаны n целых чисел aᵢ (1 ≤ aᵢ ≤ n).",
+    "example": "3\n3 1 2",
+    "answer": "YES",
+    "code": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    vector<int> a(n);\n    bool odd = false;\n\n    for (int i = 0; i < n; ++i) {\n        cin >> a[i];\n        for (int j = 0; j < i; ++j) {\n            if (a[j] > a[i]) odd = !odd;\n        }\n    }\n    cout << (odd ? \"NO\" : \"YES\");\n}",
+    "difficulty": "hard",
+    "output": "YES, если сортировка возможна, иначе NO.",
+    "language": "cpp"
+  },
+  {
+    "id": "1620E",
+    "title": "Замены в массиве",
+    "statement": "Массив пуст. Запрос «1 x» добавляет x в конец. Запрос «2 x y» заменяет все имеющиеся в этот момент x на y. Выведите итоговый массив в порядке вставки.",
+    "limits": "В первой строке задано число запросов q (1 ≤ q ≤ 500). Каждая из следующих q строк содержит запрос вида «1 x» или «2 x y» (1 ≤ x, y ≤ 500 000). Гарантируется хотя бы один запрос первого типа.",
+    "example": "4\n1 1\n1 2\n1 1\n2 2 2",
+    "answer": "1 2 1",
+    "code": "#include <iostream>\n#include <map>\n#include <vector>\nusing namespace std;\n\nint main() {\n    struct Query { int type, x, y; };\n    int q;\n    cin >> q;\n    vector<Query> ops(q);\n    for (auto& op : ops) {\n        cin >> op.type >> op.x;\n        if (op.type == 2) cin >> op.y;\n    }\n\n    map<int, int> change;\n    vector<int> out;\n    for (int i = q - 1; i >= 0; --i) {\n        auto [type, x, y] = ops[i];\n        if (type == 1) {\n            out.push_back(change.count(x) ? change[x] : x);\n        } else {\n            change[x] = y;\n        }\n    }\n    for (auto it = out.rbegin(); it != out.rend(); ++it) {\n        cout << *it << ' ';\n    }\n}",
+    "difficulty": "hard",
+    "output": "Элементы итогового массива через пробел.",
+    "language": "cpp"
+  },
+  {
+    "id": "1579G",
+    "title": "Минимальное покрытие",
+    "statement": "Начните в точке 0. Для каждого отрезка длины d в заданном порядке выберите направление и пройдите d единиц вправо или влево. Следующий отрезок начинается в конце предыдущего. Найдите минимальную возможную разность между самой правой и самой левой посещёнными точками.",
+    "limits": "В первой строке задано число отрезков n (1 ≤ n ≤ 30). Во второй строке записаны их целые длины d₁, …, dₙ (1 ≤ dᵢ ≤ 100) в порядке прохождения.",
+    "example": "4\n6 8 4 5",
+    "answer": "9",
+    "code": "#include <iostream>\n#include <algorithm>\n#include <map>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    map<int, int> states = {{0, 0}};\n\n    for (int i = 0; i < n; ++i) {\n        int d;\n        cin >> d;\n        map<int, int> next;\n        int best = 1000000000;\n        for (auto [pos, width] : states) {\n            for (int x : {pos - d, pos + d}) {\n                int p = max(0, x);\n                int w = max(width, x) - min(0, x);\n                if (!next.count(p) || w < next[p]) {\n                    next[p] = w;\n                }\n                best = min(best, w);\n            }\n        }\n\n        states.clear();\n        for (auto [p, w] : next) {\n            if (w == best) states[p] = w;\n        }\n    }\n    cout << states.begin()->second;\n}",
+    "difficulty": "insane",
+    "output": "Минимальная длина покрытия.",
+    "language": "cpp"
+  },
+  {
+    "id": "1591F",
+    "title": "Неравные соседи",
+    "statement": "Даны верхние границы a. Посчитайте массивы целых чисел b такой же длины, где 1 ≤ bᵢ ≤ aᵢ и любые два соседних элемента различны. Выведите количество по модулю 998244353.",
+    "limits": "В первой строке задано целое число n (1 ≤ n ≤ 200). Во второй строке записаны n целых чисел aᵢ (1 ≤ aᵢ ≤ 10⁹).",
+    "example": "3\n2 2 2",
+    "answer": "2",
+    "code": "#include <iostream>\n#include <algorithm>\n#include <vector>\nusing namespace std;\n\nint main() {\n    constexpr long long MOD = 998244353;\n    int n;\n    cin >> n;\n    vector<int> a(n);\n    for (int& x : a) cin >> x;\n\n    vector<long long> dp(n + 1);\n    dp[0] = 1;\n    for (int i = 1; i <= n; ++i) {\n        int sign = 1;\n        for (int j = i - 1; j >= 0; --j) {\n            long long ways = min(a[j], a[i - 1]);\n            dp[i] = (dp[i] + sign * ways * dp[j]) % MOD;\n            sign = -sign;\n        }\n        if (dp[i] < 0) dp[i] += MOD;\n    }\n    cout << dp[n];\n}",
+    "difficulty": "insane",
+    "output": "Число массивов по модулю 998244353.",
+    "language": "cpp"
+  }
+]

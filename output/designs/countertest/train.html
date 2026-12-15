@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <!--
+      Content-Security-Policy. GitHub Pages cannot send headers, so it is declared
+      here. The host list is the set these pages actually load; 'unsafe-inline' is
+      required because the page logic lives in inline <script> blocks, so the value
+      of this policy is that it pins WHICH hosts may serve scripts and WHERE data
+      may be sent - not inline-script suppression.
+
+      frame-ancestors is deliberately absent: browsers ignore it in a <meta> tag.
+      Clickjacking protection for this static site needs an HTTP header at the CDN.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self';
+        script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.europe-west1.firebasedatabase.app;
+        style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com;
+        font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com;
+        img-src 'self' data: blob: https:;
+        connect-src 'self' https://codebug.onrender.com http://localhost:7777 http://127.0.0.1:7777 https://*.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebaseio.com wss://*.firebasedatabase.app https://www.google.com https://api.cloudinary.com;
+        frame-src https://www.google.com https://*.europe-west1.firebasedatabase.app;
+        object-src 'none';
+        base-uri 'self';
+        form-action 'self'
+    ">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренировка — CodeBug</title>
+    <meta name="description" content="Задачи CodeBug: решения на C++ с ошибками лёгкой, нормальной и сложной сложности. Выбери задачу, найди баг и получи опыт.">
+    <link rel="canonical" href="https://codebug.online/train.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="CodeBug">
+    <meta property="og:title" content="Тренировка — CodeBug">
+    <meta property="og:description" content="Задачи CodeBug: решения на C++ с ошибками лёгкой, нормальной и сложной сложности. Выбери задачу, найди баг и получи опыт.">
+    <meta property="og:url" content="https://codebug.online/train.html">
+    <meta property="og:image" content="https://codebug.online/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="CodeBug: найди баг в коде на C++ и почини его">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="/logo.png?v=3">
+    <link rel="stylesheet" href="theme-dark.css">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <style>
+        :root {
+            --bg-0: #050505;
+            --bg-1: #0B0B0B;
+            --bg-2: #121212;
+            --line: rgba(255, 255, 255, 0.08);
+            --line-soft: rgba(255, 255, 255, 0.06);
+            --text: #FFFFFF;
+            --muted: #B0B0B0;
+            --success: #22C55E;
+            --success-soft: rgba(34, 197, 94, 0.15);
+            --accent: #F59E0B;
+            --accent-hover: #FBBF24;
+            --gold: #FBBF24;
+            --danger: #EF4444;
+            --danger-soft: rgba(239, 68, 68, 0.15);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            color: var(--text);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background:
+                radial-gradient(ellipse 70% 60% at 88% 0%, rgba(232, 163, 58, .045), transparent 70%),
+                linear-gradient(180deg, #0c0b09, #090807);
+            background-attachment: fixed;
+            isolation: isolate;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            inset: 0;
+            height: auto;
+            z-index: -1;
+            opacity: 1;
+            background: none;
+        }
+        body::after {
+            inset: 0;
+            z-index: -1;
+            opacity: .09;
+            background: url("training-grain.svg") repeat;
+            mix-blend-mode: overlay;
+        }
+        body.training-dots-ready::before { opacity: 0; }
+        .training-background {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .training-shell {
+            width: min(1240px, 92vw);
+            margin: 34px auto 74px;
+            position: relative;
+        }
+
+        .surface {
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            height: 72px;
+            padding: 0 34px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(5, 5, 5, 0.88);
+            border-bottom: 1px solid var(--line);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            box-shadow: none !important;
+        }
+
+        .logo {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #FFFFFF;
+        }
+
+        nav a {
+            margin-left: 24px;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        nav a:hover { color: var(--accent-hover); }
+
+        .hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            padding: 8px 0 2px;
+        }
+
+        .hero h1 {
+            margin: 0;
+            font-size: 40px;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            letter-spacing: 0.2px;
+        }
+
+        .training-mode {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: min(100%, 430px);
+            color: #718596;
+            font-size: clamp(12px, 3.5vw, 14px);
+        }
+
+        .training-mode label {
+            position: relative;
+            padding: 12px 0;
+            color: #9ca3af;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color 200ms ease;
+        }
+
+        .mode-underline {
+            position: absolute;
+            inset: auto 0 3px;
+            height: 2px;
+            border-radius: 2px;
+            background: var(--accent);
+            pointer-events: none;
+        }
+
+        .training-mode label:hover,
+        .training-mode label:has(:checked) { color: var(--text); }
+
+        .training-mode label:has(:focus-visible) {
+            outline: 2px solid var(--accent-hover);
+            border-radius: 8px;
+        }
+
+        .training-mode input {
+            position: absolute;
+            opacity: 0;
+            margin: 0;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .training-mode label { transition: none; }
+        }
+
+        .overview-line {
+            display: flex;
+            align-items: center;
+            gap: 48px;
+            margin: 24px 0 0;
+        }
+
+        .level-progress {
+            padding: 0 0 2px;
+            margin-left: auto;
+            width: 100%;
+            max-width: 430px;
+        }
+
+        .level-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 13px;
+            white-space: nowrap;
+        }
+
+        .level-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 15px;
+            color: #aebfd0;
+            font-size: 17px;
+            letter-spacing: 0.02em;
+            min-width: 0;
+            white-space: nowrap;
+        }
+
+        .level-title svg {
+            width: 46px;
+            height: 46px;
+            stroke: var(--accent-hover);
+            stroke-width: 2.1;
+            fill: none;
+            flex: 0 0 46px;
+        }
+
+        .level-value {
+            color: #dce9f7;
+            font-weight: 700;
+            font-size: 18px;
+            white-space: nowrap;
+        }
+
+        .level-bar {
+            height: 9px;
+            background: rgba(82, 100, 116, 0.34);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .level-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+            border-radius: 999px;
+            width: 0;
+            transition: width .28s ease;
+        }
+
+        .stats-strip {
+            display: flex;
+            align-items: stretch;
+            flex-wrap: nowrap;
+            gap: 0;
+            padding: 0;
+            margin: 0;
+            border: 0;
+            background: transparent;
+            max-width: 680px;
+        }
+
+        .metric {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 5px;
+            min-width: 0;
+            padding: 0 20px;
+            border-right: 1px solid rgba(124, 145, 164, 0.09);
+            flex: 1 1 0;
+        }
+
+        .metric:first-child { padding-left: 0; }
+
+        .metric:last-child {
+            border-right: 0;
+            padding-right: 0;
+        }
+
+        .metric-icon {
+            width: 13px;
+            height: 13px;
+            flex: 0 0 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 1;
+            margin-top: 0;
+        }
+
+        .metric-icon svg {
+            width: 13px;
+            height: 13px;
+            stroke: #91a6ba;
+            stroke-width: 1.8;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .metric-solved .metric-icon svg { stroke: var(--success); }
+        .metric-accuracy .metric-icon svg { stroke: var(--success); }
+        .metric-exp .metric-icon svg { stroke: var(--accent-hover); }
+        .metric-attempts .metric-icon svg { stroke: var(--danger); }
+
+        .metric-value {
+            font-size: 22px;
+            line-height: 1;
+            font-weight: 700;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            letter-spacing: 0.1px;
+            color: #f2f8ff;
+            white-space: nowrap;
+        }
+
+        .metric-label {
+            color: #718596;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.045em;
+            text-transform: uppercase;
+            margin-top: 2px;
+            white-space: nowrap;
+        }
+
+        .filters-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 22px;
+            min-height: 0;
+            padding: 22px 0 16px;
+            margin-top: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+        }
+
+        .filter-main {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            min-width: 0;
+        }
+
+        .status-tabs {
+            display: inline-flex;
+            align-items: center;
+            gap: 18px;
+            padding-bottom: 0;
+            margin-right: 0;
+        }
+
+        .status-tab {
+            border: 0 !important;
+            border-bottom: 2px solid transparent !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #92a5b8 !important;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 0;
+            border-radius: 0;
+            cursor: pointer;
+        }
+
+        .status-tab:hover { color: #d1deec !important; }
+
+        .status-tab.active {
+            color: var(--accent-hover) !important;
+            border-bottom-color: var(--accent) !important;
+            background: transparent !important;
+        }
+
+        .filter-sep {
+            width: 1px;
+            height: 24px;
+            background: rgba(139, 158, 176, 0.24);
+            flex: 0 0 1px;
+        }
+
+        .compact-select {
+            border: 0 !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
+            color: #d7e7f7 !important;
+            border-radius: 0;
+            border-bottom: 1px solid rgba(122, 145, 164, 0.3) !important;
+            padding: 0 24px 2px 2px;
+            min-width: 142px;
+            height: 30px;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+            color-scheme: dark;
+        }
+
+        .compact-select-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .select-chevron {
+            position: absolute;
+            right: 2px;
+            width: 14px;
+            height: 14px;
+            color: #60a5fa;
+            pointer-events: none;
+        }
+
+        .compact-select:hover { border-bottom-color: rgba(245, 158, 11, 0.56) !important; }
+        .compact-select:focus {
+            color: #f0f7ff !important;
+            border-bottom-color: rgba(251, 191, 36, 0.72) !important;
+        }
+
+        .compact-select option {
+            color: #deebf8;
+            background: #121212;
+        }
+
+        .filter-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 16px;
+            margin-left: auto;
+            flex: 1 1 auto;
+            min-width: 300px;
+        }
+
+        .filter-actions::before {
+            content: "";
+            height: 1px;
+            flex: 1 1 auto;
+            min-width: 42px;
+            background: rgba(122, 145, 164, 0.22);
+        }
+
+        .random-link {
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #a9bdcf !important;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 0;
+            margin-left: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .random-link svg {
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .random-link:hover { color: #e3edf8 !important; }
+
+        .filter-search {
+            min-width: 220px;
+            width: clamp(220px, 22vw, 300px);
+            position: relative;
+        }
+
+        .filter-search input {
+            width: 100%;
+            border: 0 !important;
+            border-bottom: 1px solid rgba(122, 145, 164, 0.34) !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            border-radius: 0;
+            height: 34px;
+            padding: 4px 30px 6px 0;
+            color: #d9ebfb;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .filter-search input::placeholder { color: rgba(255, 255, 255, 0.45); }
+
+        .filter-search input:focus { border-bottom-color: rgba(251, 191, 36, 0.66) !important; }
+
+        .filter-search-icon {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            color: rgba(202, 220, 238, 0.72);
+            pointer-events: none;
+        }
+
+        .task-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            border-top: 1px solid var(--line-soft);
+        }
+
+        .task-section-heading {
+            margin: 28px 0 10px;
+            color: #aebfd0;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .pending-tasks {
+            margin-top: 34px;
+        }
+
+        .task-admin-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .moderation-task-btn {
+            border: 1px solid rgba(122, 145, 164, 0.34) !important;
+            border-radius: 8px;
+            padding: 7px 12px;
+            color: #c7d5e2 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            font: inherit;
+            font-size: 12px;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+        .moderation-task-btn.confirm {
+            border-color: rgba(245, 158, 11, 0.45) !important;
+            color: #f4c780 !important;
+        }
+
+        .moderation-task-btn.delete {
+            color: #caa3a3 !important;
+        }
+
+        .moderation-task-btn:disabled {
+            cursor: wait;
+            opacity: 0.55;
+        }
+
+        .task-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 28px;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--line-soft);
+            transition: background-color .12s ease;
+            cursor: pointer;
+        }
+
+        .task-row:hover {
+            background: rgba(123, 145, 164, 0.045);
+        }
+
+        .task-left {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            min-width: 0;
+            padding-left: 3px;
+        }
+
+        .solve-mark {
+            margin-top: 5px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex: 0 0 14px;
+            border: 1.25px solid #6f8295;
+            position: relative;
+            background: transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .solve-mark.solved {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .solve-icon {
+            width: 9px;
+            height: 9px;
+            color: #ffffff;
+            stroke: currentColor;
+            stroke-width: 2.4;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .task-copy {
+            min-width: 0;
+        }
+
+        .task-title {
+            color: #f0f7ff;
+            text-decoration: none;
+            font-size: 17px;
+            font-weight: 650;
+            line-height: 1.25;
+        }
+
+        .task-row:hover .task-title { color: #ffffff; }
+
+        .task-tags {
+            margin-top: 4px;
+            display: inline-flex;
+            align-items: center;
+            max-width: 100%;
+            padding: 3px 9px 4px;
+            border: 1px solid var(--task-kind-border);
+            border-radius: 999px;
+            background: var(--task-kind-bg);
+            color: var(--task-kind-text);
+            font-size: 11px;
+            font-weight: 650;
+            letter-spacing: 0.025em;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .task-kinds {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .task-tags.kind-idea {
+            --task-kind-border: rgba(142, 167, 255, 0.3);
+            --task-kind-bg: rgba(142, 167, 255, 0.09);
+            --task-kind-text: #a9baff;
+        }
+
+        .task-tags.kind-algorithm {
+            --task-kind-border: rgba(217, 154, 50, 0.32);
+            --task-kind-bg: rgba(217, 154, 50, 0.1);
+            --task-kind-text: #dba752;
+        }
+
+        .task-tags.kind-implementation {
+            --task-kind-border: rgba(99, 199, 170, 0.3);
+            --task-kind-bg: rgba(99, 199, 170, 0.09);
+            --task-kind-text: #8bd8c0;
+        }
+
+        .task-right {
+            display: grid;
+            grid-template-columns: 132px 70px 92px;
+            align-items: center;
+            justify-content: end;
+            gap: 24px;
+            margin-right: clamp(16px, 4vw, 72px);
+            color: #7f93a7;
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .task-right.with-admin-actions {
+            grid-template-columns: 132px 70px 92px auto;
+            margin-right: 0;
+        }
+
+        .difficulty-block {
+            min-width: 0;
+            text-align: left;
+        }
+
+        .difficulty-name {
+            font-size: 13px;
+            font-weight: 650;
+            color: var(--diff-color, #93a6b8);
+            line-height: 1.2;
+            letter-spacing: 0.02em;
+        }
+
+        .difficulty-scale {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 6px;
+        }
+
+        .difficulty-square {
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            background: rgba(132, 148, 164, 0.2);
+            flex: 0 0 9px;
+        }
+
+        .difficulty-square.on {
+            background: var(--diff-color, #91a9bf);
+        }
+
+        .lang-label {
+            color: #8195a7;
+            font-size: 12px;
+            letter-spacing: 0.03em;
+            text-align: left;
+        }
+
+        .exp-label {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 4px;
+            color: #d6bd63;
+            font-weight: 600;
+            font-size: 12px;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+
+        .exp-icon {
+            width: 12px;
+            height: 12px;
+            flex: 0 0 12px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .empty {
+            padding: 18px 0;
+            color: #91a6bb;
+            font-size: 14px;
+            background: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+        }
+
+        .suggest-wrap {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid var(--line);
+        }
+
+        .suggest-open {
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #dceaf7 !important;
+            padding: 0;
+            font-size: 16px;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+        .suggest-open:hover {
+            color: #ffffff !important;
+        }
+
+        .suggest-modal {
+            width: min(780px, calc(100vw - 32px));
+            border: 1px solid rgba(123, 145, 164, 0.22);
+            border-radius: 12px;
+            background: #08121a;
+            color: var(--text);
+            padding: 0;
+        }
+
+        .suggest-modal::backdrop {
+            background: rgba(3, 8, 13, 0.72);
+        }
+
+        .suggest-dialog {
+            padding: 22px;
+        }
+
+        .suggest-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 16px;
+        }
+
+        .suggest-title {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 24px;
+            margin: 0 0 8px;
+        }
+
+        .suggest-sub {
+            margin: 0;
+            color: #93a8bd;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .suggest-close {
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #93a8bd !important;
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .suggest-close:hover {
+            color: #ffffff !important;
+        }
+
+        .suggest-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .suggest-grid .full { grid-column: 1 / -1; }
+
+        .suggest-grid input,
+        .suggest-grid textarea {
+            width: 100%;
+            border: 1px solid rgba(123, 145, 164, 0.34);
+            background: rgba(8, 16, 24, 0.58);
+            border-radius: 10px;
+            color: #dceaf7;
+            padding: 10px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .suggest-grid textarea {
+            min-height: 96px;
+            resize: vertical;
+        }
+
+        .suggest-grid .suggest-code {
+            min-height: 180px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            line-height: 1.45;
+        }
+
+        .suggest-grid input:focus,
+        .suggest-grid textarea:focus {
+            border-color: rgba(251, 191, 36, 0.72);
+        }
+
+        .suggest-file {
+            width: 100%;
+            border: 1px solid rgba(123, 145, 164, 0.34);
+            background: rgba(8, 16, 24, 0.58);
+            border-radius: 10px;
+            color: #bdd4e9;
+            padding: 9px;
+            font-size: 13px;
+        }
+
+        .suggest-actions {
+            margin-top: 10px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-send {
+            border: 0;
+            border-radius: 10px;
+            padding: 9px 16px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #FFFFFF;
+            background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+            cursor: pointer;
+        }
+
+        .btn-send:hover { filter: brightness(1.04); }
+
+        .suggest-status {
+            min-height: 18px;
+            color: #91a6bb;
+            font-size: 13px;
+        }
+
+        @media (max-width: 1120px) {
+            .overview-line {
+                align-items: flex-start;
+                gap: 26px;
+            }
+
+            .training-mode, .level-progress {
+                max-width: 420px;
+            }
+
+            .stats-strip {
+                max-width: 100%;
+                gap: 8px 0;
+            }
+        }
+
+        /* Between tablet and wide desktop the search box must not push the row wider than the screen. */
+        @media (max-width: 1180px) {
+            .filter-actions {
+                min-width: 0;
+            }
+            .filter-search {
+                min-width: 0;
+                width: clamp(160px, 20vw, 300px);
+            }
+        }
+
+        @media (max-width: 900px) {
+            .training-mode { width: 100%; max-width: none; }
+
+            .training-shell {
+                width: min(960px, 94vw);
+            }
+
+            .overview-line {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 18px;
+            }
+
+            .level-progress {
+                margin-left: 0;
+                max-width: 100%;
+            }
+
+            .filters-line {
+                flex-direction: column;
+                align-items: stretch;
+                min-height: 0;
+                padding: 10px 12px;
+            }
+
+            .filter-actions {
+                width: 100%;
+                margin-left: 0;
+                justify-content: space-between;
+            }
+
+            .filter-search {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .task-row {
+                grid-template-columns: 1fr;
+                gap: 9px;
+                padding: 11px 0;
+            }
+
+            .task-right {
+                grid-template-columns: 132px 70px 92px;
+                justify-content: start;
+                align-items: center;
+                width: 100%;
+                margin-right: 0;
+                padding-left: 30px;
+                gap: 18px;
+            }
+
+            .task-right.with-admin-actions {
+                grid-template-columns: 132px 70px 92px;
+            }
+
+            .task-admin-actions {
+                grid-column: 1 / -1;
+                justify-content: flex-start;
+            }
+
+            .difficulty-block {
+                text-align: left;
+            }
+        }
+
+        @media (max-width: 640px) {
+            header { padding: 0 18px; }
+            .hero h1 { font-size: 30px; }
+            .stats-strip {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px 10px;
+            }
+            .metric {
+                border-right: 0;
+                padding: 0;
+            }
+            .metric-icon {
+                width: 13px;
+                height: 13px;
+                flex-basis: 13px;
+                margin-top: 6px;
+            }
+            .metric-icon svg {
+                width: 13px;
+                height: 13px;
+            }
+            .metric-value { font-size: 20px; }
+            .metric-label { font-size: 10px; }
+            .filters-line { padding: 12px 0; }
+            .filter-sep { display: none; }
+            .filter-main { gap: 12px 18px; }
+            .filter-actions {
+                flex-wrap: wrap;
+                min-width: 0;
+                gap: 12px;
+            }
+            .filter-search {
+                flex: 1 1 100%;
+            }
+            .level-head { gap: 10px; }
+            .level-title {
+                gap: 8px;
+                font-size: 14px;
+            }
+            .level-title svg {
+                width: 34px;
+                height: 34px;
+                flex-basis: 34px;
+            }
+            .level-value { font-size: 15px; }
+            .status-tabs { width: 100%; overflow-x: auto; }
+            .status-tab { flex: 0 0 auto; }
+            .task-right {
+                grid-template-columns: 1fr 64px 86px;
+                gap: 10px;
+                padding-left: 30px;
+            }
+            .suggest-grid { grid-template-columns: 1fr; }
+            .suggest-dialog { padding: 18px; }
+        }
+        .task-skeleton { height: 82px; border-radius: 12px; margin-bottom: 10px; background: linear-gradient(100deg, #ffffff03, #ffffff07, #ffffff03); list-style: none; }
+    </style>
+    <link rel="stylesheet" href="site-shell.css">
+    <script src="training-background.js" defer></script>
+</head>
+<body class="cb-footer-layout">
+    <header class="cb-site-header">
+        <div class="logo">CodeBug</div>
+        <nav id="nav-links">
+        <div class="nav-shell">
+            <div class="nav-links nav-primary"></div>
+            <div class="nav-links nav-account"><a class="nav-auth-link" href="https://codebug.online/auth.html">Войти / Регистрация</a></div>
+            <button type="button" class="nav-burger" aria-label="Меню" aria-expanded="false">☰</button>
+        </div><div class="nav-drawer" aria-hidden="true"></div>
+    </nav>
+    <script src="menu.js"></script>
+    </header>
+
+    <main class="training-shell">
+        <section class="surface">
+            <div class="hero">
+                <h1>Тренировка</h1>
+                <div class="training-mode" role="radiogroup" aria-label="Режим тренировки">
+                    <label><input type="radio" name="trainingMode" value="fix" checked>Дебаг кода</label>
+                    <span aria-hidden="true">/</span>
+                    <label><input type="radio" name="trainingMode" value="counterexample">Поиск контрпримера</label>
+                </div>
+            </div>
+
+            <div class="overview-line">
+                <div class="stats-strip">
+                    <div class="metric metric-solved">
+                        <span class="metric-icon" aria-hidden="true">
+                            <i data-lucide="check"></i>
+                        </span>
+                        <div class="metric-value" id="metricSolved">0</div>
+                        <div class="metric-label">решено задач</div>
+                    </div>
+                    <div class="metric metric-accuracy">
+                        <span class="metric-icon" aria-hidden="true">
+                            <i data-lucide="target"></i>
+                        </span>
+                        <div class="metric-value" id="metricAccuracy">0%</div>
+                        <div class="metric-label">точность</div>
+                    </div>
+                    <div class="metric metric-exp">
+                        <span class="metric-icon" aria-hidden="true">
+                            <i data-lucide="badge"></i>
+                        </span>
+                        <div class="metric-value" id="metricExp">0</div>
+                        <div class="metric-label">опыт</div>
+                    </div>
+                    <div class="metric metric-attempts">
+                        <span class="metric-icon" aria-hidden="true">
+                            <i data-lucide="rotate-ccw"></i>
+                        </span>
+                        <div class="metric-value" id="metricAttempts">0</div>
+                        <div class="metric-label">попыток</div>
+                    </div>
+                </div>
+                <div class="level-progress">
+                    <div class="level-head">
+                        <div class="level-title">
+                            <i data-lucide="trending-up" aria-hidden="true"></i>
+                            До следующего ранга
+                        </div>
+                        <div class="level-value" id="levelValue">0 / 10 опыта</div>
+                    </div>
+                    <div class="level-bar">
+                        <div id="levelFill" class="level-fill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filters-line">
+                <div class="filter-main">
+                    <div class="status-tabs" id="statusTabs">
+                        <button type="button" class="status-tab active" data-status="all">Все</button>
+                        <button type="button" class="status-tab" data-status="unsolved">Не решённые</button>
+                        <button type="button" class="status-tab" data-status="solved">Решённые</button>
+                    </div>
+                    <span class="filter-sep" aria-hidden="true"></span>
+                    <span class="compact-select-wrap">
+                        <select id="languageFilter" class="compact-select">
+                            <option value="">Все языки</option>
+                            <option value="cpp">C++</option>
+                            <option value="python">Python</option>
+                        </select>
+                        <i class="select-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+                    </span>
+                    <span class="compact-select-wrap">
+                        <select id="difficultyFilter" class="compact-select">
+                            <option value="">Все сложности</option>
+                        </select>
+                        <i class="select-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+                    </span>
+                </div>
+                <div class="filter-actions">
+                    <button type="button" class="random-link" id="randomBtn">
+                        <i data-lucide="shuffle" aria-hidden="true"></i>
+                        Случайная задача
+                    </button>
+                    <div class="filter-search">
+                        <input id="searchInput" type="text" placeholder="Поиск задачи…">
+                        <i class="filter-search-icon" data-lucide="search" aria-hidden="true"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div id="approvedTasksHeading" class="task-section-heading" hidden>Подтверждённые задачи</div>
+            <ul id="taskList" class="task-list" aria-busy="true"><li class="task-skeleton" aria-hidden="true"></li><li class="task-skeleton" aria-hidden="true"></li><li class="task-skeleton" aria-hidden="true"></li><li class="task-skeleton" aria-hidden="true"></li><li class="task-skeleton" aria-hidden="true"></li></ul>
+            <div id="empty" class="empty" style="display:none;">Задачи не найдены.</div>
+        </section>
+    </main>
+    <script>
+        (() => {
+            const modes = document.querySelector(".training-mode");
+            modes.querySelector(location.hash === "#debug" ? '[value="fix"]' : '[value="counterexample"]').checked = true;
+            const underline = document.createElement("span");
+            underline.className = "mode-underline";
+            modes.querySelector("input:checked").closest("label").append(underline);
+
+            modes.addEventListener("change", event => {
+                // Capture the current frame so reversing mid-slide stays continuous.
+                const from = underline.getBoundingClientRect();
+                underline.getAnimations().forEach(animation => animation.cancel());
+                event.target.closest("label").append(underline);
+                if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+                const to = underline.getBoundingClientRect();
+                const distance = (from.left + from.right - to.left - to.right) / 2;
+                const startScale = from.width / to.width;
+                const compressed = Math.max(0.25, Math.min(startScale, 1) * 0.52);
+                underline.animate([
+                    { transform: `translateX(${distance}px) scaleX(${startScale})`, easing: "ease-in" },
+                    { transform: `translateX(${distance * 0.5}px) scaleX(${compressed})`,
+                      offset: 0.4, easing: "cubic-bezier(.2,.8,.25,1.12)" },
+                    { transform: "translateX(0) scaleX(1)" }
+                ], 440);
+            });
+        })();
+    </script>
+    <script>
+        let problems = [];
+        let visibleProblems = [];
+        let hiddenMap = {};
+        let isAdmin = false;
+        let solvedMap = {};
+        let currentStatusFilter = "all";
+        let userMetrics = { solved: 0, attempts: 0, accuracy: 0, exp: 0, todaySolved: 0, weekSolved: 0 };
+
+        const XP_BY_DIFFICULTY = {
+            tutorial: 2,
+            easy: 4,
+            casual: 7,
+            normal: 12,
+            hard: 20,
+            insane: 30,
+            extreme: 45,
+            ultra: 60,
+            impossible: 80,
+            tourist: 110
+        };
+
+        // Keep these thresholds in sync with the rank scale on rating/profile.
+        const LEVEL_STEPS = [10, 50, 100, 200, 300, 500, 800, 1200, 2000];
+
+        function normalizeTag(tag) {
+            if (typeof window.codebugTagRu === "function") return window.codebugTagRu(tag);
+            const t = String(tag || "").trim();
+            const key = t.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+            const map = {
+                "prefix sums": "префиксные суммы",
+                "two pointers": "два указателя",
+                "binary search": "бинарный поиск",
+                "bruteforce": "перебор",
+                "brute force": "перебор",
+                "dynamic programming": "динамика",
+                "dp": "динамика",
+                "graphs": "графы",
+                "graph": "графы",
+                "strings": "строки",
+                "string": "строки",
+                "arrays": "массивы",
+                "array": "массивы",
+                "math": "математика",
+                "sorting": "сортировка",
+                "implementation": "реализация",
+                "greedy": "жадность",
+                "tree": "деревья",
+                "trees": "деревья"
+            };
+            return map[key] || t;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll("\"", "&quot;")
+                .replaceAll("'", "&#39;");
+        }
+
+        function isTaskSolved(taskId) {
+            return !!solvedMap[String(taskId)] || !!solvedMap[taskId];
+        }
+
+        function nextLevelTarget(exp) {
+            const current = Number(exp || 0);
+            for (const step of LEVEL_STEPS) {
+                if (current < step) return step;
+            }
+            return LEVEL_STEPS[LEVEL_STEPS.length - 1];
+        }
+
+        function renderTopMetrics() {
+            const solved = Number(userMetrics.solved || 0);
+            const exp = Number(userMetrics.exp || 0);
+            const attempts = Number(userMetrics.attempts || 0);
+            const accuracy = Number(userMetrics.accuracy || 0);
+            const todaySolved = Number(userMetrics.todaySolved || 0);
+            const weekSolved = Number(userMetrics.weekSolved || 0);
+
+            document.getElementById("metricSolved").textContent = String(solved);
+            document.getElementById("metricAccuracy").textContent = `${accuracy}%`;
+            document.getElementById("metricExp").textContent = String(exp);
+            document.getElementById("metricAttempts").textContent = String(attempts);
+
+            const next = nextLevelTarget(exp);
+            const value = Math.max(0, Math.min(exp, next));
+            const pct = next > 0 ? Math.round((value / next) * 100) : 0;
+            document.getElementById("levelValue").textContent = `${value} / ${next} опыта`;
+            document.getElementById("levelFill").style.width = `${pct}%`;
+            const toLevel = Math.max(0, next - value);
+            const microToday = document.getElementById("microToday");
+            const microWeek = document.getElementById("microWeek");
+            const microToLevel = document.getElementById("microToLevel");
+            if (microToday) microToday.textContent = String(todaySolved);
+            if (microWeek) microWeek.textContent = String(weekSolved);
+            if (microToLevel) microToLevel.textContent = `${toLevel} опыта`;
+        }
+
+        function difficultyMeta(diffRaw) {
+            const diff = String(diffRaw || "").toLowerCase();
+            const map = {
+                tutorial: { label: "Учебная", level: 1, color: "#B0B0B0" },
+                easy: { label: "Лёгкая", level: 2, color: "#B0B0B0" },
+                casual: { label: "Лёгкая", level: 2, color: "#B0B0B0" },
+                normal: { label: "Нормальная", level: 3, color: "#F59E0B" },
+                hard: { label: "Сложная", level: 4, color: "#EF4444" },
+                insane: { label: "Очень сложная", level: 5, color: "#EF4444" },
+                extreme: { label: "Очень сложная", level: 5, color: "#EF4444" },
+                ultra: { label: "Очень сложная", level: 5, color: "#EF4444" },
+                impossible: { label: "Очень сложная", level: 5, color: "#EF4444" },
+                tourist: { label: "Экспертная", level: 5, color: "#FBBF24" },
+                expert: { label: "Экспертная", level: 5, color: "#FBBF24" }
+            };
+            return map[diff] || { label: diffRaw || "—", level: 3, color: "#F59E0B" };
+        }
+
+        function syncDifficultyFilter() {
+            const select = document.getElementById("difficultyFilter");
+            if (!select) return;
+
+            const currentValue = select.value;
+            const source = isAdmin ? problems : visibleProblems;
+            const order = Object.keys(XP_BY_DIFFICULTY);
+            const difficulties = [...new Set(source
+                .map((problem) => String(problem.difficulty || "").trim().toLowerCase())
+                .filter(Boolean))]
+                .sort((a, b) => {
+                    const aIndex = order.indexOf(a);
+                    const bIndex = order.indexOf(b);
+                    if (aIndex === -1 && bIndex === -1) return a.localeCompare(b, "ru");
+                    if (aIndex === -1) return 1;
+                    if (bIndex === -1) return -1;
+                    return aIndex - bIndex;
+                });
+
+            select.replaceChildren(new Option("Все сложности", ""));
+            difficulties.forEach((difficulty) => {
+                select.add(new Option(difficultyMeta(difficulty).label, difficulty));
+            });
+            select.value = difficulties.includes(currentValue) ? currentValue : "";
+        }
+
+        function taskTypeLabel(typeRaw) {
+            const type = String(typeRaw || "standard").trim().toLowerCase().replace(/[_\s]+/g, "-");
+            const map = {
+                standard: "Стандартная",
+                classic: "Стандартная",
+                interactive: "Интерактивная",
+                grader: "С грейдером",
+                "with-grader": "С грейдером",
+                optimization: "Оптимизация",
+                output: "Output Only",
+                "output-only": "Output Only",
+                outputonly: "Output Only"
+            };
+            return map[type] || "Стандартная";
+        }
+
+        function taskKindMeta(problem) {
+            const rawTags = Array.isArray(problem.tags) ? problem.tags : [];
+            const tokens = [
+                problem.kind,
+                problem.category,
+                problem.mainTag,
+                problem.primaryTag,
+                problem.problemType,
+                ...rawTags
+            ]
+                .map(value => String(value || "").trim().toLowerCase())
+                .filter(Boolean);
+
+            const has = (...values) => tokens.some(token => values.includes(token));
+            if (has("idea", "идейная", "идея", "reasoning", "proof")) {
+                return { key: "idea", label: "Идея" };
+            }
+            if (has("implementation", "реализация", "impl", "coding")) {
+                return { key: "implementation", label: "Реализация" };
+            }
+            if (has("algorithm", "алгоритм", "algo", "алго")) {
+                return { key: "algorithm", label: "Алгоритм" };
+            }
+            return { key: "algorithm", label: "Алгоритм" };
+        }
+
+        const KIND_LABELS = { idea: "Идея", implementation: "Реализация", algorithm: "Алгоритм" };
+
+        // A task can be several kinds at once, for example both an idea and an implementation.
+        function taskKinds(problem) {
+            const list = Array.isArray(problem.kinds)
+                ? problem.kinds.map((k) => String(k || "").trim().toLowerCase()).filter((k) => KIND_LABELS[k])
+                : [];
+            if (list.length) return [...new Set(list)].map((key) => ({ key, label: KIND_LABELS[key] }));
+            return [taskKindMeta(problem)];
+        }
+
+        function taskKindLabel(problem) {
+            return taskKinds(problem).map((k) => k.label).join(" ");
+        }
+
+        function taskSearchText(problem) {
+            const rawTags = Array.isArray(problem.tags) ? problem.tags : [];
+            const normalizedTags = rawTags.map(normalizeTag);
+            return [
+                problem.title,
+                taskKindLabel(problem),
+                taskTypeLabel(problem.taskType),
+                problem.taskType,
+                problem.difficulty,
+                problem.language,
+                problem.kind,
+                problem.category,
+                problem.mainTag,
+                problem.primaryTag,
+                problem.problemType,
+                ...rawTags,
+                ...normalizedTags
+            ].map((value) => String(value || "").toLowerCase()).join(" ");
+        }
+
+        function taskExp(problem) {
+            const d = String(problem.difficulty || "").toLowerCase();
+            return Number(XP_BY_DIFFICULTY[d] || 5);
+        }
+
+        function taskLanguageLabel(languageRaw) {
+            const language = String(languageRaw || "cpp").trim().toLowerCase();
+            const map = {
+                cpp: "C++",
+                "c++": "C++",
+                python: "Python",
+                py: "Python",
+                rust: "Rust",
+                java: "Java"
+            };
+            return map[language] || escapeHtml(languageRaw || "C++");
+        }
+
+        function buildDifficultyScale(meta) {
+            let dots = "";
+            for (let i = 1; i <= 5; i++) {
+                dots += `<span class="difficulty-square ${i <= meta.level ? "on" : ""}"></span>`;
+            }
+            return dots.trim();
+        }
+
+        function filteredProblems() {
+            const baseList = visibleProblems;
+            const difficulty = document.getElementById("difficultyFilter").value;
+            const language = document.getElementById("languageFilter").value;
+            const query = document.getElementById("searchInput").value.trim().toLowerCase();
+
+            return baseList.filter((p) => {
+                if (difficulty && p.difficulty !== difficulty) return false;
+                if (language && (p.language || "cpp") !== language) return false;
+                if (query && !taskSearchText(p).includes(query)) return false;
+                const solved = isTaskSolved(p.id);
+                if (currentStatusFilter === "solved" && !solved) return false;
+                if (currentStatusFilter === "unsolved" && solved) return false;
+                return true;
+            });
+        }
+
+        function createTaskRow(p) {
+                const solved = isTaskSolved(p.id);
+                const diff = difficultyMeta(p.difficulty);
+                const safeTitle = escapeHtml(p.title);
+                const kindBadges = counterMode ? "" : taskKinds(p)
+                    .map((k) => `<div class="task-tags kind-${escapeHtml(k.key)}">${escapeHtml(k.label)}</div>`)
+                    .join("");
+                const languageLabel = taskLanguageLabel(p.language);
+                const exp = taskExp(p);
+
+                const li = document.createElement("li");
+                li.className = "task-row";
+                li.dataset.href = `${counterMode ? "problem.html" : "https://codebug.online/problem.html"}?id=${p.id}`;
+                li.innerHTML = `
+                    <div class="task-left">
+                        <span class="solve-mark ${solved ? "solved" : ""}">
+                            ${solved ? `<i class="solve-icon" data-lucide="check" aria-hidden="true"></i>` : ""}
+                        </span>
+                        <div class="task-copy">
+                            <a class="task-title" href="${counterMode ? "problem.html" : "https://codebug.online/problem.html"}?id=${p.id}">${safeTitle}</a>
+                            <div class="task-kinds">${kindBadges}</div>
+                        </div>
+                    </div>
+                    <div class="task-right ${isAdmin ? "with-admin-actions" : ""}">
+                        <div class="difficulty-block" style="--diff-color: ${escapeHtml(diff.color)}">
+                            <div class="difficulty-name">${escapeHtml(diff.label)}</div>
+                            <div class="difficulty-scale">${buildDifficultyScale(diff)}</div>
+                        </div>
+                        <div class="lang-label">${languageLabel}</div>
+                        <div class="exp-label">
+                            <i class="exp-icon" data-lucide="zap" aria-hidden="true"></i>
+                            ${exp} опыта
+                        </div>
+                        ${isAdmin ? '<div class="task-admin-actions"></div>' : ""}
+                    </div>
+                `;
+                li.addEventListener("click", (e) => {
+                    if (e.target && e.target.closest("a, button")) return;
+                    window.location.href = li.dataset.href;
+                });
+                return li;
+        }
+
+        function renderTaskList() {
+            const list = document.getElementById("taskList");
+            const empty = document.getElementById("empty");
+            const rows = filteredProblems();
+            list.innerHTML = "";
+            list.setAttribute("aria-busy", "false");
+            empty.style.display = rows.length ? "none" : "block";
+
+            rows.forEach((p) => {
+                const li = createTaskRow(p);
+                list.appendChild(li);
+            });
+            refreshLucideIcons();
+        }
+
+        function refreshLucideIcons() {
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        function openRandom() {
+            const rows = filteredProblems().filter((p) => !isTaskSolved(p.id));
+            if (!rows.length) {
+                alert("Нет доступных нерешённых задач по текущим фильтрам.");
+                return;
+            }
+            const idx = Math.floor(Math.random() * rows.length);
+            window.location.href = `${counterMode ? "problem.html" : "https://codebug.online/problem.html"}?id=${rows[idx].id}`;
+        }
+
+        function bindFilters() {
+            document.getElementById("difficultyFilter").addEventListener("change", renderTaskList);
+            document.getElementById("languageFilter").addEventListener("change", renderTaskList);
+            document.getElementById("searchInput").addEventListener("input", renderTaskList);
+            document.getElementById("randomBtn").addEventListener("click", openRandom);
+            document.querySelectorAll(".status-tab").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".status-tab").forEach((x) => x.classList.remove("active"));
+                    btn.classList.add("active");
+                    currentStatusFilter = btn.dataset.status || "all";
+                    renderTaskList();
+                });
+            });
+        }
+
+    </script>
+    <script src="catalog.js"></script>
+    <footer id="global-legal-footer"><div class="cb-legal-footer-inner">
+      <a class="cb-legal-btn" href="https://codebug.online/privacy.html">Политика конфиденциальности</a>
+      <a class="cb-legal-btn" href="https://codebug.online/terms.html">Пользовательское соглашение</a>
+      <a class="cb-legal-btn" href="https://t.me/afony_l" target="_blank" rel="noopener">Поддержка: @afony_l</a>
+      <a class="cb-legal-btn" href="mailto:support@codebug.online">support@codebug.online</a>
+    </div></footer>
+</body>
+</html>
