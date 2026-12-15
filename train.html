@@ -175,7 +175,7 @@
             color: #9ca3af;
             font-weight: 600;
             cursor: pointer;
-            transition: color 200ms ease;
+            transition: color 340ms cubic-bezier(.33, 0, .2, 1);
         }
 
         .mode-underline {
@@ -1248,13 +1248,27 @@
                 const to = underline.getBoundingClientRect();
                 const distance = (from.left + from.right - to.left - to.right) / 2;
                 const startScale = from.width / to.width;
-                const compressed = Math.max(0.25, Math.min(startScale, 1) * 0.52);
-                underline.animate([
-                    { transform: `translateX(${distance}px) scaleX(${startScale})`, easing: "ease-in" },
-                    { transform: `translateX(${distance * 0.5}px) scaleX(${compressed})`,
-                      offset: 0.4, easing: "cubic-bezier(.2,.8,.25,1.12)" },
-                    { transform: "translateX(0) scaleX(1)" }
-                ], 440);
+                // A single easing curve keeps the centre moving smoothly through the pinch.
+                const frames = Array.from({ length: 31 }, (_, i) => {
+                    const t = i / 30;
+                    const width = startScale + (1 - startScale) * t;
+                    const pinch = 1 - 0.32 * Math.sin(Math.PI * t) ** 2;
+                    return {
+                        transform: `translateX(${distance * (1 - t)}px) scaleX(${width * pinch})`
+                    };
+                });
+                underline.animate(frames, {
+                    duration: 560,
+                    easing: "cubic-bezier(.37, 0, .18, 1)"
+                });
+
+                for (const target of document.querySelectorAll("#taskList, #empty")) {
+                    target.getAnimations().forEach(animation => animation.cancel());
+                    target.animate([
+                        { opacity: 0.15, transform: "translateY(5px)" },
+                        { opacity: 1, transform: "translateY(0)" }
+                    ], { duration: 380, easing: "cubic-bezier(.22, 1, .36, 1)" });
+                }
             });
         })();
     </script>
@@ -1266,6 +1280,7 @@
     <script>
         let counterMode = document.querySelector('[name="trainingMode"]:checked').value === "counterexample";
         let counterTasks = [];
+        let counterCatalogStatus = "loading";
         let counterSolved = new Set();
 
         function taskUrl(id) {
@@ -1277,6 +1292,7 @@
             const options = { cache: "no-store", headers: token ? { Authorization: "Bearer " + token } : {} };
             const list = await CodeBugData.json("/counterexamples/catalog", options);
             counterTasks = list;
+            counterCatalogStatus = "ready";
             if (counterMode) {
                 syncDifficultyFilter();
                 renderTaskList();
@@ -1296,13 +1312,15 @@
             for (const id of ["languageFilter","difficultyFilter","searchInput"]) {
                 document.getElementById(id).value = "";
             }
+            if (counterMode && !counterTasks.length) counterCatalogStatus = "loading";
             syncDifficultyFilter();
             renderTaskList();
             renderPendingTasks();
             if (counterMode) {
                 refreshCounters().catch(() => {
                     if (counterMode && !counterTasks.length) {
-                        document.getElementById("empty").textContent = "Не удалось загрузить контрпримеры.";
+                        counterCatalogStatus = "error";
+                        renderTaskList();
                     }
                 });
             }
@@ -1740,9 +1758,19 @@
             const empty = document.getElementById("empty");
             const rows = filteredProblems();
             list.innerHTML = "";
-            list.setAttribute("aria-busy", "false");
-            empty.textContent = counterMode && !counterTasks.length
-                ? "Пока нет доступных задач на поиск контрпримера." : "Задачи не найдены.";
+            const waiting = counterMode && counterCatalogStatus === "loading";
+            list.setAttribute("aria-busy", String(waiting));
+            if (waiting) {
+                empty.style.display = "none";
+                list.innerHTML = '<li class="task-skeleton" aria-hidden="true"></li>'.repeat(5);
+                return;
+            }
+            empty.textContent = "Задачи не найдены.";
+            if (counterMode && !counterTasks.length) {
+                empty.textContent = counterCatalogStatus === "error"
+                    ? "Не удалось загрузить контрпримеры."
+                    : "Пока нет доступных задач на поиск контрпримера.";
+            }
             empty.style.display = rows.length ? "none" : "block";
 
             rows.forEach((p) => {

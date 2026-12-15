@@ -175,7 +175,7 @@
             color: #9ca3af;
             font-weight: 600;
             cursor: pointer;
-            transition: color 200ms ease;
+            transition: color 340ms cubic-bezier(.33, 0, .2, 1);
         }
 
         .mode-underline {
@@ -1210,13 +1210,27 @@
                 const to = underline.getBoundingClientRect();
                 const distance = (from.left + from.right - to.left - to.right) / 2;
                 const startScale = from.width / to.width;
-                const compressed = Math.max(0.25, Math.min(startScale, 1) * 0.52);
-                underline.animate([
-                    { transform: `translateX(${distance}px) scaleX(${startScale})`, easing: "ease-in" },
-                    { transform: `translateX(${distance * 0.5}px) scaleX(${compressed})`,
-                      offset: 0.4, easing: "cubic-bezier(.2,.8,.25,1.12)" },
-                    { transform: "translateX(0) scaleX(1)" }
-                ], 440);
+                // A single easing curve keeps the centre moving smoothly through the pinch.
+                const frames = Array.from({ length: 31 }, (_, i) => {
+                    const t = i / 30;
+                    const width = startScale + (1 - startScale) * t;
+                    const pinch = 1 - 0.32 * Math.sin(Math.PI * t) ** 2;
+                    return {
+                        transform: `translateX(${distance * (1 - t)}px) scaleX(${width * pinch})`
+                    };
+                });
+                underline.animate(frames, {
+                    duration: 560,
+                    easing: "cubic-bezier(.37, 0, .18, 1)"
+                });
+
+                for (const target of document.querySelectorAll("#taskList, #empty")) {
+                    target.getAnimations().forEach(animation => animation.cancel());
+                    target.animate([
+                        { opacity: 0.15, transform: "translateY(5px)" },
+                        { opacity: 1, transform: "translateY(0)" }
+                    ], { duration: 380, easing: "cubic-bezier(.22, 1, .36, 1)" });
+                }
             });
         })();
     </script>
